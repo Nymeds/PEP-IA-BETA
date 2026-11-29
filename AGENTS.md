@@ -47,8 +47,16 @@ npm run build --workspace=frontend
 npm run test:e2e --workspace=frontend # Playwright; sobe o app em 3001
 ```
 
-Avaliação da IA de Psicologia (chama a OpenAI de verdade, precisa de `OPENAI_API_KEY`):
-`npm run eval:psychology --workspace=backend`.
+Conjunto de avaliação da IA ([`evals/`](evals/README.md), 46 consultas fictícias com gold):
+
+```bash
+npm run eval                 # só valida o corpus, sem rede
+npm run eval -- --execute    # chama a OpenAI de verdade (precisa de OPENAI_API_KEY)
+```
+
+O relatório (precisão/recall por campo, quarentena indevida, alucinações que passaram, alertas de
+risco, seções da evolução com citação) vai para `evals/reports/`. Compare com o anterior antes
+de subir uma versão de prompt.
 
 Ao criar um arquivo de teste no backend, **inclua-o no script `test`** de `backend/package.json`
 (a lista é explícita).

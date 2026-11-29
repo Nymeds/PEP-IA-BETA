@@ -5,8 +5,9 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "tsx --test src/lib/schedule.test.ts src/lib/dynamic-consent-timeline.test.ts src/services/dynamic-clinical-ai.service.test.ts src/services/dynamic-clinical-ai.extraction.test.ts src/services/ai-providers.test.ts src/services/dynamic-ai-reconciliation.service.test.ts src/services/clinical-forms.service.test.ts src/services/retention.service.test.ts src/services/review.service.test.ts",
-    "eval:psychology": "tsx src/scripts/dynamic-psychology-evals.ts",
+    "test": "tsx --test src/lib/schedule.test.ts src/lib/dynamic-consent-timeline.test.ts src/services/dynamic-clinical-ai.service.test.ts src/services/dynamic-clinical-ai.extraction.test.ts src/services/ai-providers.test.ts src/evals/evals.test.ts src/services/dynamic-ai-reconciliation.service.test.ts src/services/clinical-forms.service.test.ts src/services/retention.service.test.ts src/services/review.service.test.ts",
+    "eval": "tsx src/scripts/run-evals.ts",
+    "eval:psychology": "tsx src/scripts/run-evals.ts --suite psicologia-bordas,psicologia",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:studio": "prisma studio"

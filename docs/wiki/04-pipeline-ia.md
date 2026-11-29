@@ -145,7 +145,7 @@ Organiza assuntos clínicos com evidência literal; apoia a tela, não substitui
 - Preserve **schema estruturado + validação de evidência + fallback seguro**.
 - Não afrouxe as funções de elegibilidade de voz sem entender a governança de consentimento
   ([09 — Segurança](09-seguranca-consentimento-retencao.md)).
-- Rode as evals: [backend/src/scripts/dynamic-psychology-evals.ts](../../backend/src/scripts/dynamic-psychology-evals.ts)
+- Rode as evals: `npm run eval -- --execute` (ver [`evals/README.md`](../../evals/README.md))
   e os testes `dynamic-clinical-ai.service.test.ts` / `dynamic-ai-reconciliation.service.test.ts`.
 
 ## Próximo

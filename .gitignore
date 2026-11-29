@@ -14,3 +14,7 @@ test-results/
 playwright-report/
 .DS_Store
 .env
+
+# Relatorios locais do conjunto de avaliacao
+evals/reports/*
+!evals/reports/.gitkeep
