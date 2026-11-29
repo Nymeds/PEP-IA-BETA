@@ -1028,7 +1028,7 @@ export async function extractDynamicFormDelta(input: {
       segmentId: segment.id,
     }))
   if (!writableFields.length || !extractionSegments.length) {
-    return { updates: [], quarantine: speakerQuarantine, riskAlerts: [] }
+    return { updates: [], quarantine: speakerQuarantine, riskAlerts: [], reviewOnlyAssessments: [] }
   }
 
   const model = input.finalReview
@@ -1089,6 +1089,12 @@ export async function extractDynamicFormDelta(input: {
     ...speakerQuarantine,
     ...(response.data.quarantine || []),
   ]
+  // Falas nao nucleares so podem sustentar sugestao, alerta ou evolucao depois
+  // de uma classificacao valida ancorada no proprio segmento (falha fechada).
+  const reviewOnlyAssessments = validateDynamicReviewOnlyAssessments(
+    response.data.reviewOnlyAssessments || [],
+    extractionSegments
+  )
   const updates: DynamicFieldUpdate[] = []
   for (const candidate of response.data.updates || []) {
     const entry = fields.get(candidate.fieldId)
@@ -1156,8 +1162,14 @@ export async function extractDynamicFormDelta(input: {
       continue
     }
 
+    const relevanceReason = mandatoryReviewSpeaker
+      ? normalizeDynamicRelevanceReason(candidate.relevanceReason)
+      : null
     if (mandatoryReviewSpeaker) {
-      if (!candidate.relevanceReason?.trim()) {
+      if (
+        !relevanceReason ||
+        !reviewOnlyEvidenceHasClinicalRelevance(evidence, extractionSegments, reviewOnlyAssessments)
+      ) {
         quarantine.push({
           kind: 'irrelevante',
           reason: 'A sugestão baseada em voz não nuclear não demonstrou relação clínica explícita com o paciente.',
@@ -1214,22 +1226,22 @@ export async function extractDynamicFormDelta(input: {
         : provisional ? 'provisorio' : 'nao_revisado',
       confidence: candidate.confidence,
       uncertainty: candidate.uncertainty,
+      relevanceReason,
       evidence,
       aiMode: entry.field.ai.mode as DynamicFieldUpdate['aiMode'],
     })
   }
 
   const riskAlerts = (response.data.riskAlerts || []).flatMap((candidate) => {
-    const evidence = validateDynamicEvidence(candidate.evidence || [], extractionSegments)
-    if (
-      !evidence.length ||
-      !hasCurrentBatchEvidence(evidence, extractionSegments) ||
-      hasUnauthorizedSpeaker(evidence, extractionSegments)
-    ) return []
-    return [{ ...candidate, evidence }]
+    const alert = validateDynamicRiskAlertCandidate(
+      candidate,
+      extractionSegments,
+      reviewOnlyAssessments
+    )
+    return alert ? [alert] : []
   })
 
-  return { updates, quarantine, riskAlerts, usage: response.usage }
+  return { updates, quarantine, riskAlerts, reviewOnlyAssessments, usage: response.usage }
 }
 
 export async function suggestDynamicConversationTopics(input: {

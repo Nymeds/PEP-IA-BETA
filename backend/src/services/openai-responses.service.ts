@@ -48,7 +48,7 @@ function safeIdentifier(value: string) {
  * O cast preserva compatibilidade com o SDK v4 do projeto, que ainda nao tipa
  * prompt_cache_key, embora o campo seja aceito pela Responses API atual.
  */
-export async function createStructuredResponse<T>(
+async function createOpenAIStructuredResponse<T>(
   options: StructuredResponseOptions
 ): Promise<StructuredResponseResult<T>> {
   if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY nao configurada')
@@ -103,4 +103,21 @@ export async function createStructuredResponse<T>(
       cachedTokens,
     },
   }
+}
+
+/**
+ * Ponto unico de troca da implementacao. Testes substituem `create` para
+ * simular a resposta da IA sem rede; a camada de fornecedores (etapa 1, item 5)
+ * vai usar o mesmo ponto.
+ */
+export const structuredResponses = {
+  create: createOpenAIStructuredResponse as <T>(
+    options: StructuredResponseOptions
+  ) => Promise<StructuredResponseResult<T>>,
+}
+
+export function createStructuredResponse<T>(
+  options: StructuredResponseOptions
+): Promise<StructuredResponseResult<T>> {
+  return structuredResponses.create<T>(options)
 }

@@ -238,6 +238,11 @@ function QuarantineCard({
           {payload.uncertainty ? (
             <p className="mt-2 text-[10px] text-amber-700">Dúvida da IA: {payload.uncertainty}</p>
           ) : null}
+          <ReviewEvidence
+            evidence={payload.evidence || []}
+            relevanceReason={payload.relevanceReason}
+            summary={payload.summary}
+          />
         </div>
       </div>
 
