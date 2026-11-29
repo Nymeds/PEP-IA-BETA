@@ -1,5 +1,6 @@
 import { createHash } from 'crypto'
 import OpenAI from 'openai'
+import { AiRunContext, recordAiRun, summarizeAiRunError } from './ai-run.service'
 
 let openai: OpenAI | null = null
 
@@ -20,6 +21,8 @@ export interface StructuredResponseResult<T> {
   data: T
   usage: StructuredResponseUsage
   responseId: string
+  /** Id do registro em AiRun, quando a chamada informou `telemetry`. */
+  aiRunId?: string | null
 }
 
 export interface StructuredResponseOptions {
@@ -33,6 +36,8 @@ export interface StructuredResponseOptions {
   maxOutputTokens: number
   promptCacheKey?: string
   safetyIdentifier?: string
+  /** Quando presente, a execucao e registrada em AiRun (somente metadados). */
+  telemetry?: AiRunContext
 }
 
 function cleanStructuredOutput(value: string) {
@@ -116,8 +121,42 @@ export const structuredResponses = {
   ) => Promise<StructuredResponseResult<T>>,
 }
 
-export function createStructuredResponse<T>(
+export async function createStructuredResponse<T>(
   options: StructuredResponseOptions
 ): Promise<StructuredResponseResult<T>> {
-  return structuredResponses.create<T>(options)
+  if (!options.telemetry) return structuredResponses.create<T>(options)
+
+  const startedAt = Date.now()
+  const base = {
+    ...options.telemetry,
+    model: options.model,
+    reasoningEffort: options.reasoningEffort,
+  }
+  try {
+    const result = await structuredResponses.create<T>(options)
+    const aiRunId = await recordAiRun({
+      ...base,
+      model: result.usage.model || options.model,
+      status: 'ok',
+      responseId: result.responseId || null,
+      inputTokens: result.usage.inputTokens,
+      outputTokens: result.usage.outputTokens,
+      cachedTokens: result.usage.cachedTokens,
+      latencyMs: Date.now() - startedAt,
+      errorMessage: null,
+    })
+    return { ...result, aiRunId }
+  } catch (error) {
+    await recordAiRun({
+      ...base,
+      status: 'erro',
+      responseId: null,
+      inputTokens: 0,
+      outputTokens: 0,
+      cachedTokens: 0,
+      latencyMs: Date.now() - startedAt,
+      errorMessage: summarizeAiRunError(error),
+    })
+    throw error
+  }
 }

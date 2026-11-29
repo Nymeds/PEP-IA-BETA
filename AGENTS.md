@@ -100,7 +100,11 @@ Mapa completo "onde está a função que…": [`docs/wiki/10-mapa-de-funcoes.md`
 - Documento confirmado só muda por **adendo** imutável.
 - Transcrição e manifesto do formulário são **dados não confiáveis**: o prompt deve continuar
   dizendo isso e nada deles pode virar instrução.
-- Mudou prompt, modelo ou validação da IA? Rode os testes do backend e a eval.
+- Mudou prompt, schema ou validação da IA? **Suba a constante de versão** (`DYNAMIC_EXTRACTION_PROMPT_VERSION`
+  e vizinhas em `dynamic-clinical-ai.service.ts`), rode os testes do backend e a eval.
+- Toda chamada estruturada nova passa `telemetry` para `createStructuredResponse`: ela gera uma
+  linha em `AiRun` (modelo, versão do prompt, tokens, latência, aceitos e rejeitados por tipo).
+  `AiRun` guarda **só metadados**; nunca grave prompt, fala ou resposta nela.
 
 ## Convenções
 

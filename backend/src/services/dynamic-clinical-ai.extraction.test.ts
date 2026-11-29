@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { mock } from 'node:test'
 import { structuredResponses } from './openai-responses.service'
+import { aiRunRecorder } from './ai-run.service'
 import { FormRuntimeManifest } from './clinical-forms.service'
 import { extractDynamicFormDelta } from './dynamic-clinical-ai.service'
 
@@ -11,6 +12,16 @@ import { extractDynamicFormDelta } from './dynamic-clinical-ai.service'
  */
 
 process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'teste-sem-chamada-real'
+
+const recordedRuns: unknown[] = []
+const recordedOutcomes: unknown[] = []
+mock.method(aiRunRecorder, 'record', async (entry: unknown) => {
+  recordedRuns.push(entry)
+  return `run-${recordedRuns.length}`
+})
+mock.method(aiRunRecorder, 'annotate', async (runId: string, outcome: unknown) => {
+  recordedOutcomes.push({ runId, outcome })
+})
 
 const manifest: FormRuntimeManifest = {
   schemaVersion: 'clinical-form-v1',
@@ -195,4 +206,44 @@ test('alerta de risco de fala nao nuclear exige classificacao de risco e atribui
   const withRisk = await runFinalReview()
   assert.equal(withRisk.riskAlerts.length, 1)
   assert.equal(withRisk.riskAlerts[0]!.source, 'ia')
+})
+
+test('cada extracao registra a execucao e o resultado sem texto clinico', async (t) => {
+  recordedRuns.length = 0
+  recordedOutcomes.length = 0
+  const ai = mockAiResponse({
+    updates: [motherUpdate],
+    quarantine: [],
+    riskAlerts: [],
+    reviewOnlyAssessments: [],
+  })
+  t.after(() => ai.mock.restore())
+
+  await runFinalReview()
+  assert.equal(recordedRuns.length, 1)
+  const run = recordedRuns[0] as Record<string, unknown>
+  assert.equal(run.operation, 'extracao_revisao_final')
+  assert.equal(run.promptVersion, 'extracao-dinamica-v2')
+  assert.equal(run.status, 'ok')
+  assert.equal(run.ownerId, 'profissional-1')
+  assert.ok(!JSON.stringify(run).includes('amigos'), 'o registro nao pode conter a fala')
+
+  assert.deepEqual(recordedOutcomes, [{
+    runId: 'run-1',
+    outcome: { acceptedCount: 0, riskAlertCount: 0, rejectedByKind: { irrelevante: 1 } },
+  }])
+})
+
+test('falha da IA tambem fica registrada e o erro continua subindo', async (t) => {
+  recordedRuns.length = 0
+  const ai = mock.method(structuredResponses, 'create', async () => {
+    throw new Error('timeout do fornecedor')
+  })
+  t.after(() => ai.mock.restore())
+
+  await assert.rejects(runFinalReview(), /timeout do fornecedor/)
+  assert.equal(recordedRuns.length, 1)
+  const run = recordedRuns[0] as Record<string, unknown>
+  assert.equal(run.status, 'erro')
+  assert.equal(run.errorMessage, 'timeout do fornecedor')
 })

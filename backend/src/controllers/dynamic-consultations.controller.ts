@@ -22,6 +22,7 @@ import {
   generateDynamicClinicalDocument,
   suggestDynamicConversationTopics,
   validateDynamicFieldValue,
+  DYNAMIC_EXTRACTION_PROMPT_VERSION,
 } from '../services/dynamic-clinical-ai.service'
 import { findMedicationReference } from '../services/medication-reference.service'
 import {
@@ -1780,7 +1781,7 @@ async function runDynamicInterpretation(input: {
     create: {
       consultationId: input.consultation.id,
       templateId: `dynamic:${input.consultation.formTemplateVersionId}`,
-      promptVersion: 'dynamic-clinical-responses-v1',
+      promptVersion: DYNAMIC_EXTRACTION_PROMPT_VERSION,
       schemaVersion: manifest.schemaVersion,
     },
     update: {},
@@ -1870,6 +1871,7 @@ async function runDynamicInterpretation(input: {
   try {
     const output = await extractDynamicFormDelta({
       ownerId: input.ownerId,
+      consultationId: input.consultation.id,
       templateVersionKey: input.consultation.formTemplateVersion?.checksum || input.consultation.formTemplateVersionId!,
       manifest,
       currentValues: await currentValues(input.consultation, manifest),
@@ -1923,7 +1925,7 @@ async function runDynamicInterpretation(input: {
           : processingThroughSequence,
         processingThroughSequence: null,
         processingStartedAt: null,
-        promptVersion: 'dynamic-clinical-responses-v1',
+        promptVersion: DYNAMIC_EXTRACTION_PROMPT_VERSION,
         schemaVersion: manifest.schemaVersion,
         finalReviewAt: input.finalReview ? new Date() : aiState.finalReviewAt,
       },
@@ -2009,6 +2011,7 @@ export async function getDynamicConversationTopics(
       : transcriptSegmentsFromStored(consultation, consultation.transcriptSegments)
     const topics = await suggestDynamicConversationTopics({
       ownerId: req.authUser!.id,
+      consultationId: consultation.id,
       templateVersionKey: consultation.formTemplateVersion?.checksum || consultation.formTemplateVersionId!,
       manifest: manifestForConsultation(consultation, definition),
       segments,
@@ -2205,6 +2208,7 @@ export async function generateDynamicDocument(
     const manifest = manifestForConsultation(refreshed, definition)
     const generated = await generateDynamicClinicalDocument({
       ownerId: req.authUser!.id,
+      consultationId: refreshed.id,
       templateVersionKey: refreshed.formTemplateVersion?.checksum || refreshed.formTemplateVersionId!,
       manifest,
       documentKind,

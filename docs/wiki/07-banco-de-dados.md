@@ -114,3 +114,10 @@ npm run db:studio     # abre o Prisma Studio
 ## Próximo
 
 → [08 — Frontend](08-frontend.md)
+
+## Execuções de IA
+
+| Model | Para que serve |
+|-------|----------------|
+| `AiRun` | Uma linha por chamada estruturada à IA: operação (`extracao_incremental`, `extracao_revisao_final`, `topicos_conversa`, `evolucao_clinica`, `resumo_longitudinal`), versão do prompt, modelo, esforço, tokens, latência, status, aceitos e rejeitados por tipo de quarentena. **Somente metadados**, sem texto clínico. Gravado por `createStructuredResponse` quando recebe `telemetry` ([ai-run.service.ts](../../backend/src/services/ai-run.service.ts)). |
+

@@ -1,6 +1,11 @@
 import { buildRuntimeManifest } from '../services/clinical-forms.service'
 import { extractDynamicFormDelta } from '../services/dynamic-clinical-ai.service'
 import { PSYCHOLOGY_FORM_PRESET } from '../presets/psychology-form.preset'
+import { aiRunRecorder } from '../services/ai-run.service'
+
+// A avaliacao usa um profissional ficticio que nao existe no banco: os
+// registros de execucao ficam so no console, sem tocar no AiRun local.
+aiRunRecorder.record = async () => null
 
 interface PsychologyEvalCase {
   id: string
