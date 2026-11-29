@@ -4,9 +4,9 @@ Documentação de desenvolvedor do **PEP IA** — prontuário eletrônico assist
 com motor de **formulários clínicos dinâmicos**, governança de consentimento e
 evidência literal. Tudo em português do Brasil.
 
-> Esta wiki reflete o **código atual** (motor dinâmico). Os arquivos [`ARQUITETURA.md`](../../ARQUITETURA.md)
-> e [`AGENTS.md`](../../AGENTS.md) na raiz descrevem parcialmente uma **versão anterior**
-> (prontuário de campos fixos, status em inglês). Onde houver divergência, **o código e esta wiki mandam**.
+> Esta wiki reflete o **código atual** (motor dinâmico). Resumo de uma página em
+> [`ARQUITETURA.md`](../../ARQUITETURA.md), regras para agentes em [`AGENTS.md`](../../AGENTS.md)
+> e decisões em [`docs/decisions/`](../decisions/README.md). Onde houver divergência, **o código manda**.
 
 ---
 
