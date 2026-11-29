@@ -13,6 +13,8 @@ export type AiRunOperation =
   | 'topicos_conversa'
   | 'evolucao_clinica'
   | 'resumo_longitudinal'
+  | 'papeis_voz'
+  | 'diarizacao_texto'
 
 export interface AiRunContext {
   operation: AiRunOperation

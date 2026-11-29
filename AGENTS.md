@@ -19,7 +19,7 @@ Decisões registradas: [`docs/decisions/`](docs/decisions/README.md).
 ## Stack
 
 - **Monorepo** npm workspaces: `backend/` e `frontend/` (a raiz só orquestra).
-- **Backend**: Fastify 5, Prisma 6 + SQLite, SDK `openai` (Responses API), Zod 4, TypeScript
+- **Backend**: Fastify 5, Prisma 6 + SQLite, SDK `openai` 6.49.0 (Responses API), Zod 4, TypeScript
   (CommonJS). `tsx` em dev, `tsc` no build. Porta **3000**.
 - **Frontend**: Next.js 15 (App Router), React 19, TanStack Query, react-hook-form + Zod 3,
   Tailwind 3, `lucide-react`. Alias `@/` → `src/`. Porta **3001**.
@@ -61,7 +61,8 @@ Ao criar um arquivo de teste no backend, **inclua-o no script `test`** de `backe
 | Consulta dinâmica (fluxo principal) | `backend/src/controllers/dynamic-consultations.controller.ts` |
 | Início, áudio, transcrição, token realtime | `backend/src/controllers/consultations.controller.ts` |
 | IA que preenche o formulário e gera a evolução | `backend/src/services/dynamic-clinical-ai.service.ts` |
-| Chamada estruturada à OpenAI | `backend/src/services/openai-responses.service.ts` |
+| Chamada estruturada à IA (com telemetria) | `backend/src/services/openai-responses.service.ts` |
+| Fornecedores de IA (LLM, transcrição, diarização) | `backend/src/services/ai/providers/` |
 | Transcrição / realtime / diarização | `speech.service.ts`, `realtime.service.ts`, `review.service.ts` |
 | Formulários (schema, manifesto, versões) | `clinical-forms.service.ts`, `form-templates.service.ts`, `presets/` |
 | Consentimento, retenção, criptografia | `lib/dynamic-consent-timeline.ts`, `retention.service.ts`, `sensitive-data.service.ts` |
@@ -109,8 +110,10 @@ Mapa completo "onde está a função que…": [`docs/wiki/10-mapa-de-funcoes.md`
 ## Convenções
 
 - Banco sempre via `getPrisma()` (`lib/prisma.ts`); nunca `new PrismaClient`.
-- Clientes OpenAI são lazy (`getOpenAI()` por service). Chamadas estruturadas novas passam por
-  `createStructuredResponse` (schema JSON estrito + `store: false`).
+- IA sempre pela camada de fornecedores (`services/ai/providers`, escolhida por `AI_LLM_PROVIDER`,
+  `AI_SPEECH_PROVIDER`, `AI_DIARIZATION_PROVIDER`; padrão `openai`). Não crie cliente OpenAI novo
+  em service (exceção atual: `medication-reference.service.ts`, que usa `web_search`).
+  Chamadas estruturadas passam por `createStructuredResponse` (schema JSON estrito + `store: false`).
 - No SQLite, objetos e listas clínicas são **strings JSON** (`valueJson`, `evidenceJson`...).
 - Toda rota filtra pelo dono (`request.authUser`); erros voltam como `{ error: '...' }` em pt-BR.
 - Requests tipados com generics do Fastify (`FastifyRequest<{ Params: ... }>`).

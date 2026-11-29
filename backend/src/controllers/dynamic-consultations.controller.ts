@@ -2139,13 +2139,19 @@ export async function generateDynamicDocument(
       (segment) => segment.kind === 'transcricao_corrigida'
     )
     if (!turns.length && consultation.audioPath && !hasEditedTranscript) {
-      turns = enrichDialogueTurns(consultation, await diarizeAudio(consultation.audioPath))
+      turns = enrichDialogueTurns(consultation, await diarizeAudio(consultation.audioPath, {
+        ownerId: req.authUser!.id,
+        consultationId: consultation.id,
+      }))
       await getPrisma().consultation.update({
         where: { id: consultation.id },
         data: { transcriptStructured: JSON.stringify(turns) },
       })
     } else if (!turns.length && hasEditedTranscript) {
-      const contextualTurns = await diarizeTranscript(consultation.transcript || '')
+      const contextualTurns = await diarizeTranscript(consultation.transcript || '', {
+        ownerId: req.authUser!.id,
+        consultationId: consultation.id,
+      })
       turns = enrichDialogueTurns(consultation, contextualTurns.map((turn) => ({
         ...turn,
         roleSource: turn.roleSource || (

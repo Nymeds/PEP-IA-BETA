@@ -1,15 +1,8 @@
-import OpenAI from 'openai'
 import { randomUUID } from 'crypto'
-import { toFile } from 'openai/uploads'
 import { writeFile, mkdir, readFile, unlink } from 'fs/promises'
 import path from 'path'
 import { protectAudioBuffer, revealAudioBuffer } from './sensitive-data.service'
-
-let _openai: OpenAI | null = null
-const getOpenAI = () => {
-  if (!_openai) _openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-  return _openai
-}
+import { aiProviders, SpeechSegment } from './ai/providers'
 
 const UPLOADS_DIR = path.resolve(__dirname, '../../uploads/audio')
 
@@ -55,29 +48,24 @@ const HALLUCINATION_BLOCKLIST = [
   'tchau tchau',
 ]
 
-interface WhisperSegment {
-  text: string
-  avg_logprob: number
-  no_speech_prob: number
-  compression_ratio: number
-}
-
 // Decide se um trecho transcrito é provável alucinação/ruído e deve ser descartado.
-function isHallucination(text: string, segment?: WhisperSegment): boolean {
+export function isHallucination(text: string, segment?: SpeechSegment): boolean {
   const lower = text.toLowerCase().trim()
   if (!lower) return true
 
   // Filtro 1: frases conhecidas de legenda/propaganda de vídeo
   if (HALLUCINATION_BLOCKLIST.some((p) => lower.includes(p))) return true
 
-  // Filtro 2: métricas de confiança do Whisper (só existem em verbose_json)
-  if (segment) {
+  // Filtro 2: métricas de confiança (hoje só o whisper-1 as fornece)
+  const metrics = segment?.metrics
+  if (metrics) {
+    const avgLogprob = metrics.avgLogprob ?? 0
     // Alta probabilidade de "sem fala" + baixa confiança = silêncio com texto inventado
-    if (segment.no_speech_prob > 0.6 && segment.avg_logprob < -0.4) return true
+    if ((metrics.noSpeechProb ?? 0) > 0.6 && avgLogprob < -0.4) return true
     // Confiança muito baixa em qualquer caso
-    if (segment.avg_logprob < -1.0) return true
+    if (avgLogprob < -1.0) return true
     // Texto muito repetitivo (loop de alucinação)
-    if (segment.compression_ratio > 2.4) return true
+    if ((metrics.compressionRatio ?? 0) > 2.4) return true
   }
 
   return false
@@ -91,40 +79,29 @@ export async function transcribeAudioBuffer(
   audioBuffer: Buffer,
   mimeType: string = 'audio/webm'
 ): Promise<string> {
-  const ext = mimeType.includes('webm') ? 'webm' : 'mp3'
-
   try {
-    const model = (process.env.OPENAI_TRANSCRIPTION_MODEL || 'whisper-1') as string
-    const useSegments = model.includes('whisper') // só whisper-1 suporta verbose_json
-
-    const transcription = await getOpenAI().audio.transcriptions.create({
-      file: await toFile(audioBuffer, `segmento.${ext}`, { type: mimeType }),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      model: model as any,
+    const transcription = await aiProviders.speech().transcribe({
+      audio: audioBuffer,
+      mimeType,
       language: 'pt',
       prompt: WHISPER_CONTEXT_PROMPT,
-      temperature: 0,
-      response_format: useSegments ? 'verbose_json' : 'text',
     })
 
     let clean = ''
-
-    if (useSegments && typeof transcription !== 'string') {
-      // Modo verbose_json: filtra segmento por segmento usando as métricas de confiança
-      const segments = (transcription as unknown as { segments?: WhisperSegment[] }).segments || []
+    if (transcription.segments) {
+      // Com segmentos: filtra um a um usando as métricas de confiança
       const kept: string[] = []
-      for (const seg of segments) {
-        if (isHallucination(seg.text, seg)) {
+      for (const segment of transcription.segments) {
+        if (isHallucination(segment.text, segment)) {
           console.info('[speech] Segmento descartado por baixa confianca ou padrao de alucinacao')
           continue
         }
-        kept.push(seg.text.trim())
+        kept.push(segment.text.trim())
       }
       clean = kept.join(' ').trim()
     } else {
-      // Modo text: só dá pra filtrar pela blocklist
-      const raw = typeof transcription === 'string' ? transcription : (transcription as { text: string }).text
-      clean = isHallucination(raw) ? '' : raw.trim()
+      // Só texto: dá para filtrar apenas pela blocklist
+      clean = isHallucination(transcription.text) ? '' : transcription.text.trim()
     }
 
     if (clean) console.info('[speech] Transcricao concluida', { characterCount: clean.length })
