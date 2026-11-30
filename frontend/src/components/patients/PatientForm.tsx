@@ -7,7 +7,8 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Loader2, Save } from 'lucide-react'
+import { AlertTriangle, Loader2, Save } from 'lucide-react'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { api } from '@/services/api'
 import { Patient } from '@/types'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
@@ -92,15 +93,16 @@ export function PatientForm({ patient }: { patient?: Patient }) {
     <FormField label={label} name={name} register={register} error={errors[name]?.message} type={options?.type} placeholder={options?.placeholder} />
   )
 
+  const backHref = patient ? `/patients/${patient.id}` : '/patients'
+
   return (
-    <div className="mx-auto w-full max-w-5xl p-4 lg:p-6">
-      <header className="mb-4 flex items-center gap-3">
-        <Link href="/patients" className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50" aria-label="Voltar para pacientes"><ArrowLeft className="h-4 w-4" /></Link>
-        <div>
-          <h1 className="text-xl font-semibold text-slate-950">{patient ? 'Editar paciente' : 'Novo paciente'}</h1>
-          <p className="text-sm text-slate-500">Dados cadastrais e alertas clínicos permanentes.</p>
-        </div>
-      </header>
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 lg:px-8 lg:py-8">
+      <PageHeader
+        backHref={backHref}
+        backLabel={patient ? 'Voltar para o paciente' : 'Voltar para pacientes'}
+        title={patient ? 'Editar paciente' : 'Novo paciente'}
+        description="Dados cadastrais e alertas clínicos que aparecem em todos os atendimentos. Só o nome é obrigatório."
+      />
 
       {duplicates.length ? (
         <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3" role="alert">
@@ -151,7 +153,7 @@ export function PatientForm({ patient }: { patient?: Patient }) {
         <footer className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3">
           <p className="hidden text-xs text-slate-500 sm:block">{isDirty ? 'Alterações ainda não salvas' : 'Nenhuma alteração pendente'}</p>
           <div className="ml-auto flex gap-2">
-            <Link href="/patients" className="btn-secondary">Cancelar</Link>
+            <Link href={backHref} className="btn-secondary">Cancelar</Link>
             <Button type="submit" variant="primary" disabled={mutation.isPending}>
               {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               {mutation.isPending ? 'Salvando...' : 'Salvar paciente'}

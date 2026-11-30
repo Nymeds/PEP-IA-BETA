@@ -46,7 +46,7 @@ Detalhes em [09 — Segurança, consentimento e retenção](09-seguranca-consent
 
 ## Scripts
 
-- [scripts/dynamic-psychology-evals.ts](../../backend/src/scripts/dynamic-psychology-evals.ts) — evals do pipeline
+- [scripts/run-evals.ts](../../backend/src/scripts/run-evals.ts) — executa o conjunto de avaliação de [`evals/`](../../evals/README.md); corpus e pontuação em [`src/evals/`](../../backend/src/evals/)
   de IA de Psicologia. Rode ao mexer em extração/prompt/gates.
 
 ## Testes (backend)

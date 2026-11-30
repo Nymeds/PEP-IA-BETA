@@ -62,7 +62,7 @@ async function persistTranscriptSegment(input: {
       select: { transcript: true },
     })
 
-    if (!consultation) throw new Error('Consulta nao encontrada')
+    if (!consultation) throw new Error('Consulta não encontrada')
 
     const existingSegment = await tx.consultationTranscriptSegment.findUnique({
       where: {
@@ -119,7 +119,7 @@ async function persistTranscriptSegment(input: {
       throw error
     }
   }
-  throw new Error('Nao foi possivel ordenar o segmento de transcricao')
+  throw new Error('Não foi possível ordenar o segmento de transcrição')
 }
 
 async function findOwnedConsultation(
@@ -207,7 +207,7 @@ export async function startConsultation(
       })
     })
 
-    if (!updated) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+    if (!updated) return reply.status(404).send({ error: 'Consulta não encontrada' })
     return reply.send(updated)
   } catch (error) {
     if (error instanceof ActiveConsultationExistsError) {
@@ -226,7 +226,7 @@ export async function startConsultation(
       'Falha inesperada ao iniciar consulta'
     )
     return reply.status(500).send({
-      error: 'Nao foi possivel iniciar a consulta',
+      error: 'Não foi possível iniciar a consulta',
       code: 'CONSULTATION_START_FAILED',
     })
   }
@@ -242,7 +242,7 @@ export async function getConsultation(
     include: { patient: true, schedule: true, aiState: true },
   })
 
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   return reply.send(consultation)
 }
 
@@ -251,14 +251,14 @@ export async function transcribeChunk(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   if (normalizeConsultationStatus(consultation.status) !== CONSULTATION_STATUS.IN_PROGRESS) {
-    return reply.status(409).send({ error: 'A gravacao so e permitida durante uma consulta em andamento' })
+    return reply.status(409).send({ error: 'A gravação só é permitida durante uma consulta em andamento' })
   }
   await assertDynamicRecordingConsent(consultation.id, req.authUser!.id)
 
   const fileData = await req.file()
-  if (!fileData) return reply.status(400).send({ error: 'Nenhum arquivo de audio recebido' })
+  if (!fileData) return reply.status(400).send({ error: 'Nenhum arquivo de áudio recebido' })
 
   const buffer = await fileData.toBuffer()
   const mimeType = fileData.mimetype || 'audio/webm'
@@ -287,9 +287,9 @@ export async function createRealtimeToken(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   if (normalizeConsultationStatus(consultation.status) !== CONSULTATION_STATUS.IN_PROGRESS) {
-    return reply.status(409).send({ error: 'A gravacao so e permitida durante uma consulta em andamento' })
+    return reply.status(409).send({ error: 'A gravação só é permitida durante uma consulta em andamento' })
   }
   await assertDynamicRecordingConsent(consultation.id, req.authUser!.id)
 
@@ -299,7 +299,7 @@ export async function createRealtimeToken(
   } catch (error) {
     console.error('[realtime] Erro ao criar client_secret:', error)
     return reply.status(502).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel iniciar a sessao realtime',
+      error: error instanceof Error ? error.message : 'Não foi possível iniciar a sessão realtime',
     })
   }
 }
@@ -312,9 +312,9 @@ export async function appendRealtimeTranscript(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   if (normalizeConsultationStatus(consultation.status) !== CONSULTATION_STATUS.IN_PROGRESS) {
-    return reply.status(409).send({ error: 'A transcricao so pode ser alterada durante uma consulta em andamento' })
+    return reply.status(409).send({ error: 'A transcrição só pode ser alterada durante uma consulta em andamento' })
   }
   await assertDynamicRecordingConsent(consultation.id, req.authUser!.id)
 
@@ -327,7 +327,7 @@ export async function appendRealtimeTranscript(
     return reply.status(400).send({ error: 'O identificador do segmento e muito longo' })
   }
   if (text.length > 50_000) {
-    return reply.status(400).send({ error: 'O segmento de transcricao excede o limite permitido' })
+    return reply.status(400).send({ error: 'O segmento de transcrição excede o limite permitido' })
   }
   const payload = req.body?.payload ? JSON.stringify(req.body.payload) : undefined
   if (payload && payload.length > 20_000) {
@@ -351,14 +351,14 @@ export async function saveAudio(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   if (normalizeConsultationStatus(consultation.status) !== CONSULTATION_STATUS.IN_PROGRESS) {
-    return reply.status(409).send({ error: 'O audio so pode ser salvo durante uma consulta em andamento' })
+    return reply.status(409).send({ error: 'O áudio só pode ser salvo durante uma consulta em andamento' })
   }
   await assertDynamicRecordingConsent(consultation.id, req.authUser!.id)
 
   const fileData = await req.file()
-  if (!fileData) return reply.status(400).send({ error: 'Nenhum arquivo de audio' })
+  if (!fileData) return reply.status(400).send({ error: 'Nenhum arquivo de áudio' })
 
   const buffer = await fileData.toBuffer()
   const mimeType = fileData.mimetype || 'audio/webm'
@@ -389,7 +389,7 @@ export async function saveAudio(
         },
       })
       if (claimed.count !== 1) {
-        throw new AudioSaveConflictError('O audio foi alterado em outra sessao')
+        throw new AudioSaveConflictError('O áudio foi alterado em outra sessão')
       }
       if (consultation.audioPath && consultation.audioPath !== savedAudio.filePath) {
         await tx.pendingAudioDeletion.upsert({
@@ -398,12 +398,12 @@ export async function saveAudio(
             filePath: consultation.audioPath,
             userId: req.authUser!.id,
             consultationId: consultation.id,
-            reason: 'Arquivo substituido por uma nova gravacao',
+            reason: 'Arquivo substituido por uma nova gravação',
           },
           update: {
             userId: req.authUser!.id,
             consultationId: consultation.id,
-            reason: 'Arquivo substituido por uma nova gravacao',
+            reason: 'Arquivo substituido por uma nova gravação',
             nextAttemptAt: new Date(),
             lastError: null,
           },
@@ -415,7 +415,7 @@ export async function saveAudio(
       filePath: savedAudio.filePath,
       userId: req.authUser!.id,
       consultationId: consultation.id,
-      reason: 'Arquivo novo removido apos falha ao atualizar a consulta',
+      reason: 'Arquivo novo removido após falha ao atualizar a consulta',
     }).catch(async () => {
       await removeStoredAudio(savedAudio.filePath).catch(() => undefined)
     })
@@ -447,14 +447,14 @@ export async function streamAudio(
   })
 
   if (!consultation?.audioPath) {
-    return reply.status(404).send({ error: 'Audio nao encontrado' })
+    return reply.status(404).send({ error: 'Áudio não encontrado' })
   }
 
   let audio: Buffer
   try {
     audio = await readFullAudio(consultation.audioPath)
   } catch {
-    return reply.status(404).send({ error: 'Audio nao encontrado' })
+    return reply.status(404).send({ error: 'Áudio não encontrado' })
   }
 
   await recordSensitiveAccess({

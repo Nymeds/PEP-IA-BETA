@@ -60,9 +60,9 @@ Copie `.env.EXAMPLE` para `.env` e revise, no mínimo:
 | `OPENAI_API_KEY` | Transcrição e assistência clínica |
 | `DATA_ENCRYPTION_KEY` | Chave de 32 bytes para dados sensíveis; obrigatória em produção |
 | `DATABASE_URL` | SQLite; caminhos relativos são ancorados em `backend/prisma/` |
-| `NEXT_PUBLIC_API_URL` | URL pública do backend, padrão `http://localhost:3000` |
+| `NEXT_PUBLIC_API_URL` | URL pública do backend, padrão `http://localhost:3000`; vai em `frontend/.env.local` (modelo em `frontend/.env.example`) |
 
-Consulte [`.env.EXAMPLE`](./.env.EXAMPLE) para modelos, retenção e demais opções.
+Consulte [`.env.EXAMPLE`](./.env.EXAMPLE) para os modelos de IA e demais opções. A retenção é configurada na tela de Configurações.
 
 ## Arquitetura
 

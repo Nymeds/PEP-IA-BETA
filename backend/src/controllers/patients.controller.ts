@@ -270,7 +270,7 @@ export async function getPatient(
   reply: FastifyReply
 ) {
   const patient = await findPatientByOwner(req.params.id, req.authUser!.id)
-  if (!patient) return reply.status(404).send({ error: 'Paciente nao encontrado' })
+  if (!patient) return reply.status(404).send({ error: 'Paciente não encontrado' })
   return reply.send(patient)
 }
 
@@ -280,7 +280,7 @@ export async function createPatient(
 ) {
   const body = pickPatientBody(req.body)
   if (!body.name?.trim()) {
-    return reply.status(400).send({ error: 'Nome do paciente e obrigatorio' })
+    return reply.status(400).send({ error: 'Nome do paciente é obrigatório' })
   }
 
   const normalizedCpf = body.cpf?.replace(/\D/g, '') || ''
@@ -291,7 +291,7 @@ export async function createPatient(
     })
     if (duplicate) {
       return reply.status(409).send({
-        error: `Ja existe um paciente com este CPF: ${duplicate.name}`,
+        error: `Já existe um paciente com este CPF: ${duplicate.name}`,
         code: 'PATIENT_DUPLICATE_CPF',
       })
     }
@@ -318,11 +318,11 @@ export async function updatePatient(
     select: { id: true },
   })
 
-  if (!existing) return reply.status(404).send({ error: 'Paciente nao encontrado' })
+  if (!existing) return reply.status(404).send({ error: 'Paciente não encontrado' })
 
   const body = pickPatientBody(req.body)
   if (body.name !== undefined && !body.name?.trim()) {
-    return reply.status(400).send({ error: 'Nome do paciente e obrigatorio' })
+    return reply.status(400).send({ error: 'Nome do paciente é obrigatório' })
   }
   if (body.name) body.name = body.name.trim()
 
@@ -343,7 +343,7 @@ export async function deletePatient(
     select: { id: true },
   })
 
-  if (!existing) return reply.status(404).send({ error: 'Paciente nao encontrado' })
+  if (!existing) return reply.status(404).send({ error: 'Paciente não encontrado' })
 
   const retainedDynamicDocuments = await getPrisma().consultationDocument.count({
     where: {
@@ -362,7 +362,7 @@ export async function deletePatient(
   })
   if (retainedDynamicDocuments > 0) {
     return reply.status(409).send({
-      error: 'O paciente possui documentos dinamicos dentro do prazo de retencao e nao pode ser excluido',
+      error: 'O paciente possui documentos dinâmicos dentro do prazo de retenção e não pode ser excluído',
     })
   }
 
@@ -376,11 +376,11 @@ export async function getPatientSummary(
   reply: FastifyReply
 ) {
   const patient = await findPatientByOwner(req.params.id, req.authUser!.id)
-  if (!patient) return reply.status(404).send({ error: 'Paciente nao encontrado' })
+  if (!patient) return reply.status(404).send({ error: 'Paciente não encontrado' })
   const dynamicRecords = await buildDynamicLongitudinalRecords(patient.id, req.authUser!.id)
 
   if (!dynamicRecords.length) {
-    return reply.send({ summary: null, message: 'Sem atendimentos com conteudo para resumir' })
+    return reply.send({ summary: null, message: 'Sem atendimentos com conteúdo para resumir' })
   }
 
   const summary = await summarizeDynamicLongitudinalRecord({

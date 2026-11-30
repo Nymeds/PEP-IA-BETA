@@ -7,6 +7,7 @@ import {
   StructuredResponseUsage,
   createStructuredResponse,
 } from './openai-responses.service'
+import { countByKind, recordAiRunOutcome } from './ai-run.service'
 
 export interface DynamicTranscriptSegment {
   id: string
@@ -210,6 +211,15 @@ const PATIENT_NARRATIVE_SEMANTIC_ROLES = new Set([
   'familiares_rede',
   'risco_protecao',
 ])
+
+/**
+ * Versoes dos prompts. Mude a versao sempre que instrucoes, schema ou
+ * validacao mudarem o comportamento: ela vai para AiRun e ConsultationAiState
+ * e permite comparar execucoes na avaliacao.
+ */
+export const DYNAMIC_EXTRACTION_PROMPT_VERSION = 'extracao-dinamica-v2'
+export const DYNAMIC_TOPICS_PROMPT_VERSION = 'topicos-conversa-v1'
+export const DYNAMIC_DOCUMENT_PROMPT_VERSION = 'evolucao-clinica-v1'
 
 const DYNAMIC_AI_INSTRUCTIONS = `Voce e um assistente de documentacao clinica em portugues do Brasil.
 
@@ -991,6 +1001,7 @@ export function dynamicOperationMatchesPolicy(
 
 export async function extractDynamicFormDelta(input: {
   ownerId: string
+  consultationId?: string | null
   templateVersionKey: string
   manifest: FormRuntimeManifest
   currentValues: Record<string, unknown>
@@ -1028,7 +1039,7 @@ export async function extractDynamicFormDelta(input: {
       segmentId: segment.id,
     }))
   if (!writableFields.length || !extractionSegments.length) {
-    return { updates: [], quarantine: speakerQuarantine, riskAlerts: [] }
+    return { updates: [], quarantine: speakerQuarantine, riskAlerts: [], reviewOnlyAssessments: [] }
   }
 
   const model = input.finalReview
@@ -1083,12 +1094,24 @@ export async function extractDynamicFormDelta(input: {
     maxOutputTokens: input.finalReview ? 6000 : 3000,
     promptCacheKey: cacheKey(input.ownerId, input.templateVersionKey),
     safetyIdentifier: input.ownerId,
+    telemetry: {
+      operation: input.finalReview ? 'extracao_revisao_final' : 'extracao_incremental',
+      promptVersion: DYNAMIC_EXTRACTION_PROMPT_VERSION,
+      ownerId: input.ownerId,
+      consultationId: input.consultationId,
+    },
   })
 
   const quarantine: DynamicQuarantineCandidate[] = [
     ...speakerQuarantine,
     ...(response.data.quarantine || []),
   ]
+  // Falas nao nucleares so podem sustentar sugestao, alerta ou evolucao depois
+  // de uma classificacao valida ancorada no proprio segmento (falha fechada).
+  const reviewOnlyAssessments = validateDynamicReviewOnlyAssessments(
+    response.data.reviewOnlyAssessments || [],
+    extractionSegments
+  )
   const updates: DynamicFieldUpdate[] = []
   for (const candidate of response.data.updates || []) {
     const entry = fields.get(candidate.fieldId)
@@ -1156,8 +1179,14 @@ export async function extractDynamicFormDelta(input: {
       continue
     }
 
+    const relevanceReason = mandatoryReviewSpeaker
+      ? normalizeDynamicRelevanceReason(candidate.relevanceReason)
+      : null
     if (mandatoryReviewSpeaker) {
-      if (!candidate.relevanceReason?.trim()) {
+      if (
+        !relevanceReason ||
+        !reviewOnlyEvidenceHasClinicalRelevance(evidence, extractionSegments, reviewOnlyAssessments)
+      ) {
         quarantine.push({
           kind: 'irrelevante',
           reason: 'A sugestão baseada em voz não nuclear não demonstrou relação clínica explícita com o paciente.',
@@ -1214,26 +1243,33 @@ export async function extractDynamicFormDelta(input: {
         : provisional ? 'provisorio' : 'nao_revisado',
       confidence: candidate.confidence,
       uncertainty: candidate.uncertainty,
+      relevanceReason,
       evidence,
       aiMode: entry.field.ai.mode as DynamicFieldUpdate['aiMode'],
     })
   }
 
   const riskAlerts = (response.data.riskAlerts || []).flatMap((candidate) => {
-    const evidence = validateDynamicEvidence(candidate.evidence || [], extractionSegments)
-    if (
-      !evidence.length ||
-      !hasCurrentBatchEvidence(evidence, extractionSegments) ||
-      hasUnauthorizedSpeaker(evidence, extractionSegments)
-    ) return []
-    return [{ ...candidate, evidence }]
+    const alert = validateDynamicRiskAlertCandidate(
+      candidate,
+      extractionSegments,
+      reviewOnlyAssessments
+    )
+    return alert ? [alert] : []
   })
 
-  return { updates, quarantine, riskAlerts, usage: response.usage }
+  await recordAiRunOutcome(response.aiRunId, {
+    acceptedCount: updates.length,
+    riskAlertCount: riskAlerts.length,
+    rejectedByKind: countByKind(quarantine),
+  })
+
+  return { updates, quarantine, riskAlerts, reviewOnlyAssessments, usage: response.usage }
 }
 
 export async function suggestDynamicConversationTopics(input: {
   ownerId: string
+  consultationId?: string | null
   templateVersionKey: string
   manifest: FormRuntimeManifest
   segments: DynamicTranscriptSegment[]
@@ -1308,6 +1344,12 @@ Os papeis semanticos disponiveis servem apenas como mapa de organizacao, nunca c
     maxOutputTokens: 2500,
     promptCacheKey: cacheKey(input.ownerId, `${input.templateVersionKey}:topics`),
     safetyIdentifier: input.ownerId,
+    telemetry: {
+      operation: 'topicos_conversa',
+      promptVersion: DYNAMIC_TOPICS_PROMPT_VERSION,
+      ownerId: input.ownerId,
+      consultationId: input.consultationId,
+    },
   })
 
   return (response.data.topics || []).flatMap((topic) => {
@@ -1416,6 +1458,7 @@ function generatedDocumentSchema(format: GeneratedDocumentFormat) {
 
 export async function generateDynamicClinicalDocument(input: {
   ownerId: string
+  consultationId?: string | null
   templateVersionKey: string
   manifest: FormRuntimeManifest
   documentKind: 'compartilhavel' | 'restrito'
@@ -1464,6 +1507,12 @@ Estrutura esperada: ${JSON.stringify(FORMAT_SECTIONS[input.format])}.`,
     maxOutputTokens: 5000,
     promptCacheKey: cacheKey(input.ownerId, `${input.templateVersionKey}:${input.documentKind}:${input.format}`),
     safetyIdentifier: input.ownerId,
+    telemetry: {
+      operation: 'evolucao_clinica',
+      promptVersion: DYNAMIC_DOCUMENT_PROMPT_VERSION,
+      ownerId: input.ownerId,
+      consultationId: input.consultationId,
+    },
   })
 
   const expectedKeys = new Set(FORMAT_SECTIONS[input.format].map((section) => section.key))

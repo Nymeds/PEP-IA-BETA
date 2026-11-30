@@ -294,7 +294,7 @@ test('nova agenda oferece apenas formulários publicados da especialidade e most
   await page.route('**/api/schedule/agendas', (route) => fulfillJson(route, { agendas: [] }))
 
   await page.goto('/settings')
-  await expect(page.getByRole('heading', { name: 'Gerenciamento de agendas' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Suas agendas' })).toBeVisible()
   await page.getByRole('button', { name: 'Nova agenda' }).click()
 
   const selector = page.getByLabel('Prontuário publicado')

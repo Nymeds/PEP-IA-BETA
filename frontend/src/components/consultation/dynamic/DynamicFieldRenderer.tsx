@@ -88,7 +88,7 @@ function aiStatus(metadata?: DynamicFieldValue) {
   if (metadata?.source !== 'ia') return null
   if (metadata.reviewStatus === 'revisao_obrigatoria') {
     return {
-      label: 'Preenchido pela IA — revisão obrigatória',
+      label: 'Sugerido pela IA, revisão obrigatória',
       className: 'border-amber-300 bg-amber-50 text-amber-700',
       icon: CircleAlert,
     }
@@ -101,7 +101,7 @@ function aiStatus(metadata?: DynamicFieldValue) {
     }
   }
   return {
-    label: 'Preenchido pela IA — não revisado',
+    label: 'Sugerido pela IA, ainda não revisado',
     className: 'border-blue-300 bg-blue-50 text-blue-700',
     icon: Bot,
   }

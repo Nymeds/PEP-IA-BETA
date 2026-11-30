@@ -22,6 +22,7 @@ import {
   generateDynamicClinicalDocument,
   suggestDynamicConversationTopics,
   validateDynamicFieldValue,
+  DYNAMIC_EXTRACTION_PROMPT_VERSION,
 } from '../services/dynamic-clinical-ai.service'
 import { findMedicationReference } from '../services/medication-reference.service'
 import {
@@ -303,7 +304,7 @@ async function findOwnedConsultation(id: string, userId: string) {
 
 function definitionForConsultation(consultation: Awaited<ReturnType<typeof findOwnedConsultation>>) {
   if (!consultation?.formTemplateVersionId || !consultation.formTemplateVersion) {
-    throw new Error('Consulta nao possui formulario dinamico pinado')
+    throw new Error('Consulta não possui formulário dinâmico pinado')
   }
   return parseFormDefinition(
     consultation.formDefinitionSnapshot || consultation.formTemplateVersion.definitionJson
@@ -338,7 +339,7 @@ async function ensureDynamicDocuments(
       user: { select: { audioRetentionPolicy: true } },
     },
   })
-  if (!consultation) throw new Error('Consulta nao encontrada para criar os documentos')
+  if (!consultation) throw new Error('Consulta não encontrada para criar os documentos')
   const policy = consultation.user?.audioRetentionPolicy
   for (const document of definition.documents) {
     const minimumYears = document.kind === 'compartilhavel' ? 20 : 5
@@ -638,16 +639,16 @@ export async function getDynamicRuntime(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   if (!consultation.formTemplateVersionId) {
-    return reply.status(409).send({ error: 'A consulta nao possui uma versao de formulario publicada' })
+    return reply.status(409).send({ error: 'A consulta não possui uma versão de formulário publicada' })
   }
 
   const definition = definitionForConsultation(consultation)
   await ensureDynamicDocuments(consultation.id, definition)
   await ensureCoreParticipants(consultation)
   const refreshed = await findOwnedConsultation(consultation.id, req.authUser!.id)
-  if (!refreshed) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!refreshed) return reply.status(404).send({ error: 'Consulta não encontrada' })
   await Promise.all([
     recordSensitiveAccess({
       actorUserId: req.authUser!.id,
@@ -684,7 +685,7 @@ async function applyManualChanges(input: {
   const manifest = manifestForConsultation(input.consultation, definition)
   const fields = manifestFieldMap(manifest)
   const document = input.consultation.documents.find((item) => item.kind === input.documentKind)
-  if (!document) throw new Error('Documento dinamico nao encontrado')
+  if (!document) throw new Error('Documento dinâmico não encontrado')
   assertDocumentAvailable(input.consultation, input.documentKind)
 
   const isFinished = normalizeConsultationStatus(input.consultation.status) === CONSULTATION_STATUS.FINISHED
@@ -698,13 +699,13 @@ async function applyManualChanges(input: {
       for (const change of input.changes) {
         const entry = fields.get(change.fieldId)
         if (!entry || entry.documentKind !== input.documentKind) {
-          throw new Error(`Campo ${change.fieldId} nao pertence ao documento informado`)
+          throw new Error(`Campo ${change.fieldId} não pertence ao documento informado`)
         }
         const isExplicitClear = change.value === null ||
           (typeof change.value === 'string' && !change.value.trim())
         if ((isExplicitClear && entry.field.required) ||
           (!isExplicitClear && !validateDynamicFieldValue(entry.field, change.value))) {
-          throw new Error(`Valor invalido para o campo ${entry.field.label}`)
+          throw new Error(`Valor inválido para o campo ${entry.field.label}`)
         }
 
         const existing = await tx.consultationFieldValue.findUnique({
@@ -714,7 +715,7 @@ async function applyManualChanges(input: {
           change.expectedRevision != null &&
           (existing?.revision || 0) !== change.expectedRevision
         ) {
-          throw new RevisionConflictError(`O campo ${entry.field.label} foi alterado em outra sessao`)
+          throw new RevisionConflictError(`O campo ${entry.field.label} foi alterado em outra sessão`)
         }
 
         const nextValueJson = protectJson(change.value, input.documentKind)
@@ -731,7 +732,7 @@ async function applyManualChanges(input: {
             },
           })
           if (updated.count !== 1) {
-            throw new RevisionConflictError(`O campo ${entry.field.label} foi alterado em outra sessao`)
+            throw new RevisionConflictError(`O campo ${entry.field.label} foi alterado em outra sessão`)
           }
           saved = await tx.consultationFieldValue.findUniqueOrThrow({
             where: { id: existing.id },
@@ -776,7 +777,7 @@ async function applyManualChanges(input: {
     if (error instanceof RevisionConflictError) throw error
     const code = (error as { code?: string })?.code
     if (code === 'P2002' || code === 'P2034') {
-      throw new RevisionConflictError('O formulario foi alterado em outra sessao')
+      throw new RevisionConflictError('O formulário foi alterado em outra sessão')
     }
     throw error
   }
@@ -794,23 +795,23 @@ export async function updateDynamicFields(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   if (!consultation.formTemplateVersionId) {
-    return reply.status(409).send({ error: 'A consulta nao possui formulario configurado' })
+    return reply.status(409).send({ error: 'A consulta não possui formulário configurado' })
   }
   const documentKind = req.body?.documentKind
   const changes = req.body?.changes
   if (!documentKind || !Array.isArray(changes) || !changes.length) {
-    return reply.status(400).send({ error: 'Informe o documento e ao menos uma alteracao' })
+    return reply.status(400).send({ error: 'Informe o documento e ao menos uma alteração' })
   }
   if (changes.length > 200) {
-    return reply.status(400).send({ error: 'Envie no maximo 200 alteracoes por requisicao' })
+    return reply.status(400).send({ error: 'Envie no máximo 200 alterações por requisicao' })
   }
   if (new Set(changes.map((change) => change.fieldId)).size !== changes.length) {
     return reply.status(400).send({ error: 'Cada campo pode aparecer apenas uma vez por requisicao' })
   }
   if (req.body?.reason && req.body.reason.length > 2_000) {
-    return reply.status(400).send({ error: 'O motivo da alteracao excede o limite permitido' })
+    return reply.status(400).send({ error: 'O motivo da alteração excede o limite permitido' })
   }
 
   try {
@@ -822,7 +823,7 @@ export async function updateDynamicFields(
       reason: req.body?.reason,
     })
     const refreshed = await findOwnedConsultation(consultation.id, req.authUser!.id)
-    if (!refreshed) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+    if (!refreshed) return reply.status(404).send({ error: 'Consulta não encontrada' })
     const definition = definitionForConsultation(refreshed)
     return reply.send(runtimePayload(refreshed, definition, manifestForConsultation(refreshed, definition)))
   } catch (error) {
@@ -832,7 +833,7 @@ export async function updateDynamicFields(
         ? error.statusCode
         : 400
     return reply.status(status).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel salvar os campos',
+      error: error instanceof Error ? error.message : 'Não foi possível salvar os campos',
     })
   }
 }
@@ -845,23 +846,23 @@ export async function changeDynamicFormVersion(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   if (!consultation.formTemplateVersionId) {
-    return reply.status(409).send({ error: 'A consulta nao possui formulario configurado' })
+    return reply.status(409).send({ error: 'A consulta não possui formulário configurado' })
   }
   if (normalizeConsultationStatus(consultation.status) !== CONSULTATION_STATUS.WAITING) {
-    return reply.status(409).send({ error: 'O formulario so pode ser alterado antes do inicio da consulta' })
+    return reply.status(409).send({ error: 'O formulário só pode ser alterado antes do início da consulta' })
   }
   const versionId = req.body?.versionId?.trim()
-  if (!versionId) return reply.status(400).send({ error: 'Informe a versao do formulario' })
+  if (!versionId) return reply.status(400).send({ error: 'Informe a versão do formulário' })
 
   const version = await getPrisma().clinicalFormTemplateVersion.findFirst({
     where: { id: versionId, template: { userId: req.authUser!.id, archivedAt: null } },
     include: { template: true },
   })
-  if (!version) return reply.status(404).send({ error: 'Versao de formulario nao encontrada' })
+  if (!version) return reply.status(404).send({ error: 'Versão de formulário não encontrada' })
   if (consultation.specialtyCode && version.template.specialtyCode !== consultation.specialtyCode) {
-    return reply.status(400).send({ error: 'O formulario nao pertence a especialidade da consulta' })
+    return reply.status(400).send({ error: 'O formulário não pertence a especialidade da consulta' })
   }
 
   if (consultation.formTemplateVersionId === version.id) {
@@ -877,7 +878,7 @@ export async function changeDynamicFormVersion(
       version: version.version,
       orphanedFieldIds: [],
       addedFieldIds: [],
-      message: 'A consulta ja utiliza esta versao do formulario.',
+      message: 'A consulta já utiliza esta versão do formulário.',
     })
   }
 
@@ -953,7 +954,7 @@ export async function changeDynamicFormVersion(
         },
       })
       if (claimed.count !== 1) {
-        throw new FormVersionConflictError('A consulta foi iniciada ou alterada em outra sessao')
+        throw new FormVersionConflictError('A consulta foi iniciada ou alterada em outra sessão')
       }
       await tx.consultationVersion.create({
       data: {
@@ -965,7 +966,7 @@ export async function changeDynamicFormVersion(
           documents: consultation.documents,
         }),
         transcript: consultation.transcript,
-        reason: 'Troca de formulario antes do inicio',
+        reason: 'Troca de formulário antes do início',
       },
       })
       await tx.consultationAppointmentEvent.create({
@@ -1131,18 +1132,18 @@ export async function upsertDynamicParticipant(
   reply: FastifyReply
 ) {
   let consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
-  if (!consultation.formTemplateVersionId) return reply.status(409).send({ error: 'A consulta nao possui formulario configurado' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
+  if (!consultation.formTemplateVersionId) return reply.status(409).send({ error: 'A consulta não possui formulário configurado' })
   if (documentWasDeleted(consultation, 'compartilhavel')) {
-    return reply.status(410).send({ error: 'O prontuario compartilhavel foi excluido pela politica de retencao' })
+    return reply.status(410).send({ error: 'O prontuário compartilhável foi excluído pela política de retenção' })
   }
   if (normalizeConsultationStatus(consultation.status) === CONSULTATION_STATUS.FINISHED) {
-    return reply.status(409).send({ error: 'Participantes nao podem ser alterados apos a finalizacao' })
+    return reply.status(409).send({ error: 'Participantes não podem ser alterados após a finalização' })
   }
 
   await ensureCoreParticipants(consultation)
   consultation = await findOwnedConsultation(consultation.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
 
   const participantId = req.params.participantId
   const name = req.body?.name?.trim()
@@ -1150,31 +1151,31 @@ export async function upsertDynamicParticipant(
   const speakerLabel = req.body?.speakerLabel?.trim() || null
   if (req.body?.authorized !== undefined) {
     return reply.status(400).send({
-      error: 'Registre autorizacao ou recusa pelo endpoint de consentimentos',
+      error: 'Registre autorização ou recusa pelo endpoint de consentimentos',
     })
   }
   if (name && name.length > 120) return reply.status(400).send({ error: 'O nome do participante e muito longo' })
-  if (role && !PARTICIPANT_ROLES.has(role)) return reply.status(400).send({ error: 'Papel de participante invalido' })
+  if (role && !PARTICIPANT_ROLES.has(role)) return reply.status(400).send({ error: 'Papel de participante inválido' })
   if (speakerLabel && speakerLabel.length > 80) return reply.status(400).send({ error: 'O rotulo da voz e muito longo' })
   if (speakerLabel) {
     const duplicate = consultation.participants.find((participant) =>
       participant.speakerLabel === speakerLabel && participant.id !== participantId
     )
-    if (duplicate) return reply.status(409).send({ error: 'Esta voz ja esta associada a outro participante' })
+    if (duplicate) return reply.status(409).send({ error: 'Esta voz já está associada a outro participante' })
   }
 
   if (participantId) {
     const owned = consultation.participants.find((participant) => participant.id === participantId)
-    if (!owned) return reply.status(404).send({ error: 'Participante nao encontrado' })
+    if (!owned) return reply.status(404).send({ error: 'Participante não encontrado' })
     const isCoreParticipant = owned.role === 'profissional' || owned.role === 'paciente'
     if (isCoreParticipant && role && role !== owned.role) {
-      return reply.status(400).send({ error: 'O papel dos participantes principais nao pode ser alterado' })
+      return reply.status(400).send({ error: 'O papel dos participantes principais não pode ser alterado' })
     }
     if (!isCoreParticipant && (role === 'profissional' || role === 'paciente')) {
       return reply.status(400).send({ error: 'Profissional e paciente sao participantes protegidos da consulta' })
     }
     if (isCoreParticipant && req.body?.active === false) {
-      return reply.status(400).send({ error: 'Participantes principais nao podem ser desativados' })
+      return reply.status(400).send({ error: 'Participantes principais não podem ser desativados' })
     }
     const updated = await getPrisma().$transaction(async (tx) => {
       const saved = await tx.consultationParticipant.update({
@@ -1204,7 +1205,7 @@ export async function upsertDynamicParticipant(
           fieldOperation: 'invalidar_alteracao_participante',
           draftStatus: 'invalidado_alteracao_participante',
           quarantineKind: 'consentimento_revogado',
-          reason: 'A participacao clinica mudou; resultados anteriores da IA foram invalidados.',
+          reason: 'A participação clínica mudou; resultados anteriores da IA foram invalidados.',
           metadata: {
             participantId: owned.id,
             previousRole: owned.role,
@@ -1269,35 +1270,35 @@ export async function recordDynamicConsent(
   reply: FastifyReply
 ) {
   let consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   if (!consultation.formTemplateVersionId) {
-    return reply.status(409).send({ error: 'A consulta nao possui formulario configurado' })
+    return reply.status(409).send({ error: 'A consulta não possui formulário configurado' })
   }
   if (documentWasDeleted(consultation, 'compartilhavel')) {
-    return reply.status(410).send({ error: 'O prontuario compartilhavel foi excluido pela politica de retencao' })
+    return reply.status(410).send({ error: 'O prontuário compartilhável foi excluído pela política de retenção' })
   }
   if (normalizeConsultationStatus(consultation.status) === CONSULTATION_STATUS.FINISHED) {
-    return reply.status(409).send({ error: 'Consulta finalizada nao aceita novos consentimentos' })
+    return reply.status(409).send({ error: 'Consulta finalizada não aceita novos consentimentos' })
   }
   await ensureCoreParticipants(consultation)
   consultation = await findOwnedConsultation(consultation.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   const type = req.body?.type
   if (!type || typeof req.body?.granted !== 'boolean') {
-    return reply.status(400).send({ error: 'Informe o tipo e a decisao do consentimento' })
+    return reply.status(400).send({ error: 'Informe o tipo e a decisão do consentimento' })
   }
   if (type !== 'participacao' && req.body?.participantId) {
-    return reply.status(400).send({ error: 'Consentimentos de audio e IA pertencem a consulta, nao a um participante isolado' })
+    return reply.status(400).send({ error: 'Consentimentos de áudio e IA pertencem a consulta, não a um participante isolado' })
   }
   if (req.body?.participantId && !consultation.participants.some((item) => item.id === req.body?.participantId)) {
-    return reply.status(404).send({ error: 'Participante nao encontrado' })
+    return reply.status(404).send({ error: 'Participante não encontrado' })
   }
   if (type === 'participacao' && !req.body?.participantId) {
     return reply.status(400).send({ error: 'Informe o participante deste consentimento' })
   }
   const evidenceJson = req.body?.evidence ? JSON.stringify(req.body.evidence) : null
   if (evidenceJson && evidenceJson.length > 20_000) {
-    return reply.status(400).send({ error: 'A evidencia do consentimento excede o limite permitido' })
+    return reply.status(400).send({ error: 'A evidência do consentimento excede o limite permitido' })
   }
 
   const participantBefore = req.body?.participantId
@@ -1355,7 +1356,7 @@ export async function recordDynamicConsent(
         fieldOperation: 'invalidar_revogacao_ia',
         draftStatus: 'invalidado_consentimento',
         quarantineKind: 'consentimento_revogado',
-        reason: 'O consentimento de transcricao e IA foi revogado; resultados anteriores da IA foram invalidados.',
+        reason: 'O consentimento de transcrição e IA foi revogado; resultados anteriores da IA foram invalidados.',
         metadata: { consentType: type },
       })
     }
@@ -1375,14 +1376,14 @@ export async function assertDynamicRecordingConsent(consultationId: string, user
 
   await ensureCoreParticipants(consultation)
   consultation = await findOwnedConsultation(consultationId, userId)
-  if (!consultation) throw new ConsentRequiredError('Consulta nao encontrada durante a validacao')
+  if (!consultation) throw new ConsentRequiredError('Consulta não encontrada durante a validação')
 
   const latestByType = new Map<string, (typeof consultation.consents)[number]>()
   for (const consent of consultation.consents) {
     if (!latestByType.has(consent.type)) latestByType.set(consent.type, consent)
   }
   if (!latestByType.get('gravacao_audio')?.granted || !latestByType.get('transcricao_ia')?.granted) {
-    throw new ConsentRequiredError('Registre os consentimentos de gravacao e transcricao/IA antes de iniciar')
+    throw new ConsentRequiredError('Registre os consentimentos de gravação e transcrição/IA antes de iniciar')
   }
   const unauthorizedParticipant = consultation.participants.find((participant) => {
     if (!participant.active || participant.role === 'profissional') return false
@@ -1392,7 +1393,7 @@ export async function assertDynamicRecordingConsent(consultationId: string, user
     return !participant.authorized || latestConsent?.granted !== true || Boolean(latestConsent.revokedAt)
   })
   if (unauthorizedParticipant) {
-    throw new ConsentRequiredError(`Confirme a participacao de ${unauthorizedParticipant.name} antes de gravar`)
+    throw new ConsentRequiredError(`Confirme a participação de ${unauthorizedParticipant.name} antes de gravar`)
   }
 }
 
@@ -1646,7 +1647,7 @@ async function applyAiOutput(
             nextValueJson: null,
             actorType: 'ia',
             metadataJson: protectJson({
-              reason: 'O valor nao encontrou suporte na reinterpretacao integral mais recente.',
+              reason: 'O valor não encontrou suporte na reinterpretação integral mais recente.',
             }, stale.document.kind),
           },
         })
@@ -1686,7 +1687,7 @@ async function applyAiOutput(
           data: {
             consultationId: consultation.id,
             kind: 'conflito',
-            reason: 'A IA nao pode sobrescrever um valor confirmado ou manual.',
+            reason: 'A IA não pode sobrescrever um valor confirmado ou manual.',
             sourceText: update.documentKind === 'restrito'
               ? protectSensitiveText(update.evidence.map((item) => item.quote).join(' | '))
               : update.evidence.map((item) => item.quote).join(' | '),
@@ -1755,7 +1756,7 @@ async function applyAiOutput(
         data: {
           consultationId: consultation.id,
           kind: 'alerta_risco',
-          reason: `Alerta de risco ${alert.severity}: exige confirmacao profissional`,
+          reason: `Alerta de risco ${alert.severity}: exige confirmação profissional`,
           sourceText: null,
           payloadJson: protectSensitiveText(JSON.stringify(alert)),
         },
@@ -1780,7 +1781,7 @@ async function runDynamicInterpretation(input: {
     create: {
       consultationId: input.consultation.id,
       templateId: `dynamic:${input.consultation.formTemplateVersionId}`,
-      promptVersion: 'dynamic-clinical-responses-v1',
+      promptVersion: DYNAMIC_EXTRACTION_PROMPT_VERSION,
       schemaVersion: manifest.schemaVersion,
     },
     update: {},
@@ -1870,6 +1871,7 @@ async function runDynamicInterpretation(input: {
   try {
     const output = await extractDynamicFormDelta({
       ownerId: input.ownerId,
+      consultationId: input.consultation.id,
       templateVersionKey: input.consultation.formTemplateVersion?.checksum || input.consultation.formTemplateVersionId!,
       manifest,
       currentValues: await currentValues(input.consultation, manifest),
@@ -1923,7 +1925,7 @@ async function runDynamicInterpretation(input: {
           : processingThroughSequence,
         processingThroughSequence: null,
         processingStartedAt: null,
-        promptVersion: 'dynamic-clinical-responses-v1',
+        promptVersion: DYNAMIC_EXTRACTION_PROMPT_VERSION,
         schemaVersion: manifest.schemaVersion,
         finalReviewAt: input.finalReview ? new Date() : aiState.finalReviewAt,
       },
@@ -1955,10 +1957,10 @@ export async function reinterpretDynamicConsultation(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
-  if (!consultation.formTemplateVersionId) return reply.status(409).send({ error: 'A consulta nao possui formulario configurado' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
+  if (!consultation.formTemplateVersionId) return reply.status(409).send({ error: 'A consulta não possui formulário configurado' })
   if (normalizeConsultationStatus(consultation.status) !== CONSULTATION_STATUS.IN_PROGRESS) {
-    return reply.status(409).send({ error: 'A IA clinica so pode interpretar uma consulta em andamento' })
+    return reply.status(409).send({ error: 'A IA clínica só pode interpretar uma consulta em andamento' })
   }
   if (!consultation.transcript?.trim()) return reply.send({ updates: [], quarantine: [], riskAlerts: [], processing: false })
 
@@ -1980,7 +1982,7 @@ export async function reinterpretDynamicConsultation(
   } catch (error) {
     console.error('[dynamic-ai] Falha na interpretacao:', error)
     return reply.status(502).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel interpretar o formulario',
+      error: error instanceof Error ? error.message : 'Não foi possível interpretar o formulário',
     })
   }
 }
@@ -1990,13 +1992,13 @@ export async function getDynamicConversationTopics(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   if (!consultation.formTemplateVersionId) {
-    return reply.status(409).send({ error: 'A consulta nao possui formulario configurado' })
+    return reply.status(409).send({ error: 'A consulta não possui formulário configurado' })
   }
   const normalizedStatus = normalizeConsultationStatus(consultation.status)
   if (normalizedStatus === CONSULTATION_STATUS.WAITING) {
-    return reply.status(409).send({ error: 'Os topicos por IA ficam disponiveis depois que a consulta for iniciada' })
+    return reply.status(409).send({ error: 'Os topicos por IA ficam disponíveis depois que a consulta for iniciada' })
   }
 
   await assertDynamicRecordingConsent(consultation.id, req.authUser!.id)
@@ -2009,6 +2011,7 @@ export async function getDynamicConversationTopics(
       : transcriptSegmentsFromStored(consultation, consultation.transcriptSegments)
     const topics = await suggestDynamicConversationTopics({
       ownerId: req.authUser!.id,
+      consultationId: consultation.id,
       templateVersionKey: consultation.formTemplateVersion?.checksum || consultation.formTemplateVersionId!,
       manifest: manifestForConsultation(consultation, definition),
       segments,
@@ -2022,7 +2025,7 @@ export async function getDynamicConversationTopics(
   } catch (error) {
     console.error('[dynamic-topics] Falha:', error)
     return reply.status(502).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel organizar os topicos',
+      error: error instanceof Error ? error.message : 'Não foi possível organizar os topicos',
     })
   }
 }
@@ -2039,33 +2042,33 @@ export async function generateDynamicDocument(
   reply: FastifyReply
 ) {
   let consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
-  if (!consultation.formTemplateVersionId) return reply.status(409).send({ error: 'A consulta nao possui formulario configurado' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
+  if (!consultation.formTemplateVersionId) return reply.status(409).send({ error: 'A consulta não possui formulário configurado' })
   if (normalizeConsultationStatus(consultation.status) !== CONSULTATION_STATUS.IN_PROGRESS) {
-    return reply.status(409).send({ error: 'Gere a evolucao enquanto a consulta estiver em andamento' })
+    return reply.status(409).send({ error: 'Gere a evolução enquanto a consulta estiver em andamento' })
   }
 
   const definition = definitionForConsultation(consultation)
   const format = req.body?.format || definition.defaultDocumentFormat
   const documentKind = req.body?.documentKind || 'compartilhavel'
-  if (!['SOAP', 'DAP', 'BIRP'].includes(format)) return reply.status(400).send({ error: 'Formato de evolucao invalido' })
+  if (!['SOAP', 'DAP', 'BIRP'].includes(format)) return reply.status(400).send({ error: 'Formato de evolução inválido' })
   if (!definition.documents.some((document) => document.kind === documentKind)) {
-    return reply.status(400).send({ error: 'Documento nao existe no formulario publicado' })
+    return reply.status(400).send({ error: 'Documento não existe no formulário publicado' })
   }
 
   await ensureDynamicDocuments(consultation.id, definition)
   consultation = await findOwnedConsultation(consultation.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   if (documentWasDeleted(consultation, documentKind)) {
     return reply.status(410).send({
-      error: `O documento ${documentKind} foi excluido pela politica de retencao e nao pode ser recriado`,
+      error: `O documento ${documentKind} foi excluído pela política de retenção e não pode ser recriado`,
     })
   }
 
   if (req.body?.manualContent !== undefined) {
     const raw = req.body.manualContent
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return reply.status(400).send({ error: 'Conteudo manual invalido' })
+      return reply.status(400).send({ error: 'Conteudo manual inválido' })
     }
     const rawSections = raw.sections
     const content: Record<string, unknown> = {
@@ -2127,7 +2130,7 @@ export async function generateDynamicDocument(
     })
   }
 
-  if (!consultation.transcript?.trim()) return reply.status(400).send({ error: 'Nenhuma transcricao disponivel' })
+  if (!consultation.transcript?.trim()) return reply.status(400).send({ error: 'Nenhuma transcrição disponível' })
   await assertDynamicRecordingConsent(consultation.id, req.authUser!.id)
 
   try {
@@ -2136,13 +2139,19 @@ export async function generateDynamicDocument(
       (segment) => segment.kind === 'transcricao_corrigida'
     )
     if (!turns.length && consultation.audioPath && !hasEditedTranscript) {
-      turns = enrichDialogueTurns(consultation, await diarizeAudio(consultation.audioPath))
+      turns = enrichDialogueTurns(consultation, await diarizeAudio(consultation.audioPath, {
+        ownerId: req.authUser!.id,
+        consultationId: consultation.id,
+      }))
       await getPrisma().consultation.update({
         where: { id: consultation.id },
         data: { transcriptStructured: JSON.stringify(turns) },
       })
     } else if (!turns.length && hasEditedTranscript) {
-      const contextualTurns = await diarizeTranscript(consultation.transcript || '')
+      const contextualTurns = await diarizeTranscript(consultation.transcript || '', {
+        ownerId: req.authUser!.id,
+        consultationId: consultation.id,
+      })
       turns = enrichDialogueTurns(consultation, contextualTurns.map((turn) => ({
         ...turn,
         roleSource: turn.roleSource || (
@@ -2162,13 +2171,13 @@ export async function generateDynamicDocument(
       })
     }
     consultation = await findOwnedConsultation(consultation.id, req.authUser!.id)
-    if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+    if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
     const segments = turns.length
       ? transcriptSegmentsFromTurns(consultation, turns)
       : transcriptSegmentsFromStored(consultation, consultation.transcriptSegments)
     if (!segments.length) {
       return reply.status(409).send({
-        error: 'Nenhuma fala autorizada esta disponivel para a IA',
+        error: 'Nenhuma fala autorizada está disponível para a IA',
         code: 'AUTHORIZED_SPEECH_REQUIRED',
         excludedSpeakerNames: ['Desconhecido'],
         turns,
@@ -2180,7 +2189,7 @@ export async function generateDynamicDocument(
         segments.map((segment) => segment.speakerDisplayName || 'Desconhecido')
       ))
       return reply.status(409).send({
-        error: 'Nenhuma fala autorizada esta disponivel para a IA',
+        error: 'Nenhuma fala autorizada está disponível para a IA',
         code: 'AUTHORIZED_SPEECH_REQUIRED',
         excludedSpeakerNames,
         turns,
@@ -2196,15 +2205,16 @@ export async function generateDynamicDocument(
     })
     if (finalInterpretation.processing) {
       return reply.status(409).send({
-        error: 'O preenchimento em tempo real ainda esta sendo consolidado. Tente gerar a evolucao novamente em instantes.',
+        error: 'O preenchimento em tempo real ainda está sendo consolidado. Tente gerar a evolução novamente em instantes.',
         code: 'AI_RECONCILIATION_IN_PROGRESS',
       })
     }
     const refreshed = await findOwnedConsultation(consultation.id, req.authUser!.id)
-    if (!refreshed) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+    if (!refreshed) return reply.status(404).send({ error: 'Consulta não encontrada' })
     const manifest = manifestForConsultation(refreshed, definition)
     const generated = await generateDynamicClinicalDocument({
       ownerId: req.authUser!.id,
+      consultationId: refreshed.id,
       templateVersionKey: refreshed.formTemplateVersion?.checksum || refreshed.formTemplateVersionId!,
       manifest,
       documentKind,
@@ -2255,7 +2265,7 @@ export async function generateDynamicDocument(
   } catch (error) {
     console.error('[dynamic-document] Falha:', error)
     return reply.status(502).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel gerar a evolucao',
+      error: error instanceof Error ? error.message : 'Não foi possível gerar a evolução',
     })
   }
 }
@@ -2268,22 +2278,22 @@ export async function confirmDynamicDocument(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   const document = consultation.generatedDocuments.find((item) => item.id === req.params.documentId)
-  if (!document) return reply.status(404).send({ error: 'Evolucao gerada nao encontrada' })
+  if (!document) return reply.status(404).send({ error: 'Evolução gerada não encontrada' })
   if (documentWasDeleted(consultation, document.documentKind as 'compartilhavel' | 'restrito')) {
-    return reply.status(410).send({ error: 'O documento-base foi excluido pela politica de retencao' })
+    return reply.status(410).send({ error: 'O documento-base foi excluído pela política de retenção' })
   }
   const consultationStatus = normalizeConsultationStatus(consultation.status)
   if (consultationStatus !== CONSULTATION_STATUS.IN_PROGRESS && consultationStatus !== CONSULTATION_STATUS.FINISHED) {
-    return reply.status(409).send({ error: 'Inicie a consulta antes de confirmar a evolucao' })
+    return reply.status(409).send({ error: 'Inicie a consulta antes de confirmar a evolução' })
   }
   if (req.body?.reason && req.body.reason.length > 2_000) {
     return reply.status(400).send({ error: 'O motivo excede o limite permitido' })
   }
   if (consultationStatus === CONSULTATION_STATUS.FINISHED &&
     document.status !== 'confirmado' && !req.body?.reason?.trim()) {
-    return reply.status(400).send({ error: 'Informe o motivo para confirmar um documento apos a finalizacao' })
+    return reply.status(400).send({ error: 'Informe o motivo para confirmar um documento após a finalização' })
   }
 
   const originalContent = parseJson<Record<string, unknown>>(
@@ -2302,7 +2312,7 @@ export async function confirmDynamicDocument(
   if (document.source === 'ia' &&
     generatedEvidenceFingerprint(content) !== generatedEvidenceFingerprint(originalContent)) {
     return reply.status(400).send({
-      error: 'A proveniencia validada pela IA nao pode ser alterada; edite apenas o texto clinico',
+      error: 'A proveniencia validada pela IA não pode ser alterada; edite apenas o texto clínico',
     })
   }
   const pendingRiskAlert = consultation.quarantineItems.some(
@@ -2310,7 +2320,7 @@ export async function confirmDynamicDocument(
   )
   if (pendingRiskAlert) {
     return reply.status(409).send({
-      error: 'Revise e resolva os alertas de risco antes de confirmar a evolucao',
+      error: 'Revise e resolva os alertas de risco antes de confirmar a evolução',
       code: 'RISK_REVIEW_REQUIRED',
     })
   }
@@ -2320,7 +2330,7 @@ export async function confirmDynamicDocument(
 
   if (!hasCompleteEvolutionContent(document.format, content)) {
     return reply.status(422).send({
-      error: `Preencha todas as secoes obrigatorias de ${document.format} antes de confirmar`,
+      error: `Preencha todas as seções obrigatorias de ${document.format} antes de confirmar`,
     })
   }
 
@@ -2359,7 +2369,7 @@ export async function confirmDynamicDocument(
     await assertDynamicFinalizationReady(consultation.id, req.authUser!.id)
   } catch (error) {
     return reply.status(409).send({
-      error: error instanceof Error ? error.message : 'Existem itens pendentes de revisao',
+      error: error instanceof Error ? error.message : 'Existem itens pendentes de revisão',
       code: 'DYNAMIC_REVIEW_REQUIRED',
     })
   }
@@ -2381,13 +2391,13 @@ export async function confirmDynamicDocument(
           orderBy: { recordedAt: 'desc' },
         }),
       ])
-      if (!liveConsultation) throw new DocumentConfirmationConflictError('Consulta nao encontrada')
+      if (!liveConsultation) throw new DocumentConfirmationConflictError('Consulta não encontrada')
       const liveStatus = normalizeConsultationStatus(liveConsultation.status)
       if (liveStatus !== CONSULTATION_STATUS.IN_PROGRESS && liveStatus !== CONSULTATION_STATUS.FINISHED) {
         throw new DocumentConfirmationConflictError('O estado da consulta mudou; recarregue antes de confirmar')
       }
       if (liveStatus === CONSULTATION_STATUS.FINISHED && !req.body?.reason?.trim()) {
-        throw new DocumentConfirmationConflictError('Informe o motivo da confirmacao apos a finalizacao')
+        throw new DocumentConfirmationConflictError('Informe o motivo da confirmação após a finalização')
       }
       if (blockingItems > 0) {
         throw new FinalizationBlockedError(`Revise ${blockingItems} item(ns) critico(s) antes de confirmar`)
@@ -2398,7 +2408,7 @@ export async function confirmDynamicDocument(
         )
       }
       if (aiState?.processingThroughSequence != null) {
-        throw new DocumentConfirmationConflictError('A reconciliacao da IA ainda esta em andamento')
+        throw new DocumentConfirmationConflictError('A reconciliacao da IA ainda está em andamento')
       }
 
       const transitioned = await tx.generatedClinicalDocument.updateMany({
@@ -2414,7 +2424,7 @@ export async function confirmDynamicDocument(
         },
       })
       if (transitioned.count !== 1) {
-        throw new DocumentConfirmationConflictError('O documento ja foi confirmado ou alterado em outra sessao')
+        throw new DocumentConfirmationConflictError('O documento já foi confirmado ou alterado em outra sessão')
       }
       if (document.documentKind === 'compartilhavel' && liveStatus === CONSULTATION_STATUS.IN_PROGRESS) {
         const finished = await tx.consultation.updateMany({
@@ -2426,7 +2436,7 @@ export async function confirmDynamicDocument(
           },
         })
         if (finished.count !== 1) {
-          throw new DocumentConfirmationConflictError('A consulta mudou durante a confirmacao')
+          throw new DocumentConfirmationConflictError('A consulta mudou durante a confirmação')
         }
       }
       return tx.generatedClinicalDocument.findUniqueOrThrow({ where: { id: document.id } })
@@ -2453,12 +2463,12 @@ export async function resolveDynamicQuarantine(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   const item = consultation.quarantineItems.find((candidate) => candidate.id === req.params.itemId)
-  if (!item) return reply.status(404).send({ error: 'Item de revisao nao encontrado' })
-  if (item.status !== 'pendente') return reply.status(409).send({ error: 'Item ja foi revisado' })
+  if (!item) return reply.status(404).send({ error: 'Item de revisão não encontrado' })
+  if (item.status !== 'pendente') return reply.status(409).send({ error: 'Item já foi revisado' })
   const action = req.body?.action
-  if (action !== 'dismiss' && action !== 'restore') return reply.status(400).send({ error: 'Acao de revisao invalida' })
+  if (action !== 'dismiss' && action !== 'restore') return reply.status(400).send({ error: 'Acao de revisão inválida' })
 
   if (action === 'restore') {
     if (!req.body?.fieldId || !req.body?.documentKind || req.body.value === undefined) {
@@ -2470,10 +2480,10 @@ export async function resolveDynamicQuarantine(
         documentKind: req.body.documentKind,
         changes: [{ fieldId: req.body.fieldId, value: req.body.value }],
         actorUserId: req.authUser!.id,
-        reason: 'Restaurado da quarentena apos revisao profissional',
+        reason: 'Restaurado da quarentena após revisão profissional',
       })
     } catch (error) {
-      return reply.status(400).send({ error: error instanceof Error ? error.message : 'Nao foi possivel restaurar' })
+      return reply.status(400).send({ error: error instanceof Error ? error.message : 'Não foi possível restaurar' })
     }
   }
   const updated = await getPrisma().consultationQuarantineItem.update({
@@ -2495,10 +2505,10 @@ export async function getMedicationReference(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
-  if (!consultation.formTemplateVersionId) return reply.status(409).send({ error: 'A consulta nao possui formulario configurado' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
+  if (!consultation.formTemplateVersionId) return reply.status(409).send({ error: 'A consulta não possui formulário configurado' })
   if (documentWasDeleted(consultation, 'compartilhavel')) {
-    return reply.status(410).send({ error: 'O prontuario compartilhavel foi excluido pela politica de retencao' })
+    return reply.status(410).send({ error: 'O prontuário compartilhável foi excluído pela política de retenção' })
   }
   const name = req.body?.name?.trim()
   if (!name) return reply.status(400).send({ error: 'Informe o nome do medicamento' })
@@ -2519,7 +2529,7 @@ export async function getMedicationReference(
     return reply.send({ ...result, recordId: record.id, status: record.status })
   } catch (error) {
     return reply.status(502).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel consultar a fonte da Anvisa',
+      error: error instanceof Error ? error.message : 'Não foi possível consultar a fonte da Anvisa',
     })
   }
 }
@@ -2532,18 +2542,18 @@ export async function reviewMedicationReference(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   if (documentWasDeleted(consultation, 'compartilhavel')) {
-    return reply.status(410).send({ error: 'O prontuario compartilhavel foi excluido pela politica de retencao' })
+    return reply.status(410).send({ error: 'O prontuário compartilhável foi excluído pela política de retenção' })
   }
   const reference = consultation.medicationReferences.find((item) => item.id === req.params.referenceId)
-  if (!reference) return reply.status(404).send({ error: 'Referencia farmacologica nao encontrada' })
+  if (!reference) return reply.status(404).send({ error: 'Referência farmacológica não encontrada' })
   const action = req.body?.action
   if (action !== 'accept' && action !== 'dismiss') {
-    return reply.status(400).send({ error: 'Acao de revisao invalida' })
+    return reply.status(400).send({ error: 'Acao de revisão inválida' })
   }
   if (action === 'accept' && (!reference.sourceUrl || reference.status === 'sem_fonte_oficial')) {
-    return reply.status(409).send({ error: 'Uma referencia sem fonte oficial nao pode ser aceita' })
+    return reply.status(409).send({ error: 'Uma referência sem fonte oficial não pode ser aceita' })
   }
   const updated = await getPrisma().medicationReferenceRecord.update({
     where: { id: reference.id },
@@ -2564,20 +2574,20 @@ export async function createDynamicTranscriptVersion(
   reply: FastifyReply
 ) {
   const newTranscript = req.body?.newTranscript?.trim() || ''
-  if (!newTranscript) return reply.status(400).send({ error: 'Transcricao editada nao pode ser vazia' })
+  if (!newTranscript) return reply.status(400).send({ error: 'Transcrição editada não pode ser vazia' })
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   if (!consultation.formTemplateVersionId) {
-    return reply.status(409).send({ error: 'A consulta nao possui formulario configurado' })
+    return reply.status(409).send({ error: 'A consulta não possui formulário configurado' })
   }
   if (documentWasDeleted(consultation)) {
-    return reply.status(410).send({ error: 'A consulta teve conteudo excluido e nao aceita nova transcricao' })
+    return reply.status(410).send({ error: 'A consulta teve conteúdo excluído e não aceita nova transcrição' })
   }
   if (newTranscript.length > 500_000) {
-    return reply.status(400).send({ error: 'A transcricao excede o limite permitido' })
+    return reply.status(400).send({ error: 'A transcrição excede o limite permitido' })
   }
   if (normalizeConsultationStatus(consultation.status) === CONSULTATION_STATUS.FINISHED && !req.body?.reason?.trim()) {
-    return reply.status(400).send({ error: 'Informe o motivo da correcao apos a finalizacao' })
+    return reply.status(400).send({ error: 'Informe o motivo da correcao após a finalização' })
   }
   if (req.body?.reason && req.body.reason.length > 2_000) {
     return reply.status(400).send({ error: 'O motivo da correcao excede o limite permitido' })
@@ -2613,7 +2623,7 @@ export async function createDynamicTranscriptVersion(
           quarantineItems: consultation.quarantineItems,
         }),
         transcript: consultation.transcript,
-        reason: req.body?.reason?.trim() || 'Correcao da transcricao dinamica',
+        reason: req.body?.reason?.trim() || 'Correcao da transcrição dinâmica',
         editDiff: JSON.stringify({ before: consultation.transcript || '', after: newTranscript }),
       },
     })
@@ -2631,7 +2641,7 @@ export async function createDynamicTranscriptVersion(
           actorType: 'sistema',
           actorUserId: req.authUser!.id,
           metadataJson: protectJson(
-            { reason: 'A edicao invalidou segmento, tempo e atribuicao de falante da evidencia anterior' },
+            { reason: 'A edição invalidou segmento, tempo e atribuicao de falante da evidência anterior' },
             document.kind
           ),
         },
@@ -2640,7 +2650,7 @@ export async function createDynamicTranscriptVersion(
         data: {
           consultationId: consultation.id,
           kind: 'evidencia_invalidada',
-          reason: 'Valor da IA removido apos edicao da transcricao; restaure somente apos revisao profissional.',
+          reason: 'Valor da IA removido após edição da transcrição; restaure somente após revisão profissional.',
           payloadJson: protectSensitiveText(JSON.stringify({
             documentKind: document.kind,
             fieldId: field.fieldId,
@@ -2683,7 +2693,7 @@ export async function createDynamicTranscriptVersion(
       data: {
         consultationId: consultation.id,
         kind: 'transcricao_editada_pendente_revisao',
-        reason: 'A transcricao foi corrigida; os papeis da conversa serao reavaliados ao gerar a evolucao.',
+        reason: 'A transcrição foi corrigida; os papeis da conversa serao reavaliados ao gerar a evolução.',
         sourceText: null,
       },
     })
@@ -2691,7 +2701,7 @@ export async function createDynamicTranscriptVersion(
   })
 
   const refreshed = await findOwnedConsultation(consultation.id, req.authUser!.id)
-  if (!refreshed) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!refreshed) return reply.status(404).send({ error: 'Consulta não encontrada' })
   const definition = definitionForConsultation(refreshed)
   return reply.send({
     savedVersion,
@@ -2706,7 +2716,7 @@ export async function listDynamicTranscriptVersions(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
 
   const versions = await getPrisma().consultationVersion.findMany({
     where: { consultationId: consultation.id },
@@ -2729,17 +2739,17 @@ export async function exportDynamicDocument(
   reply: FastifyReply
 ) {
   const consultation = await findOwnedConsultation(req.params.id, req.authUser!.id)
-  if (!consultation) return reply.status(404).send({ error: 'Consulta nao encontrada' })
+  if (!consultation) return reply.status(404).send({ error: 'Consulta não encontrada' })
   const kind = req.params.kind
-  if (kind !== 'compartilhavel' && kind !== 'restrito') return reply.status(400).send({ error: 'Documento invalido' })
+  if (kind !== 'compartilhavel' && kind !== 'restrito') return reply.status(400).send({ error: 'Documento inválido' })
   if (documentWasDeleted(consultation, kind)) {
-    return reply.status(410).send({ error: 'O documento solicitado foi excluido pela politica de retencao' })
+    return reply.status(410).send({ error: 'O documento solicitado foi excluído pela política de retenção' })
   }
   const definition = definitionForConsultation(consultation)
   const documentDefinition = definition.documents.find((item) => item.kind === kind)
   const document = consultation.documents.find((item) => item.kind === kind)
   if (!document || document.deletedAt) {
-    return reply.status(410).send({ error: 'O documento nao esta mais disponivel pela politica de retencao' })
+    return reply.status(410).send({ error: 'O documento não está mais disponível pela política de retenção' })
   }
   const allowedFieldIds = new Set(
     buildRuntimeManifest(definition).documents

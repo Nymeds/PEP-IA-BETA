@@ -49,7 +49,7 @@ export function formatMonthHeading(month: string) {
 }
 
 export function formatDateTimeLabel(value?: string | null) {
-  if (!value) return 'Sem horario'
+  if (!value) return 'Sem horário'
   return new Date(value).toLocaleString('pt-BR', {
     day: '2-digit',
     month: '2-digit',

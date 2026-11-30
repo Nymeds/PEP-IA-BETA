@@ -18,8 +18,6 @@ import {
   MoreHorizontal,
   Settings2,
   ShieldCheck,
-  Sparkles,
-  Stethoscope,
   UserX,
   Wrench,
   XCircle,
@@ -33,7 +31,7 @@ import {
   ScheduleAgendaSlotsResponse,
   ScheduleSlot,
 } from '@/types'
-import { formatDateHeading, dateToInput } from '../dashboard/calendar-utils'
+import { buildMonthGrid, dateToInput, formatDateHeading, formatMonthHeading, shiftMonth } from '../dashboard/calendar-utils'
 import { cn } from '../shared/utils'
 import { Button } from '@/components/ui/Button'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState'
@@ -107,14 +105,6 @@ function formatWeekRange(dates: string[]) {
   const format = (date: string) =>
     parseInputDate(date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
   return `${format(dates[0])} a ${format(dates[dates.length - 1])}`
-}
-
-function formatMonth(date: string) {
-  const formatted = parseInputDate(date).toLocaleDateString('pt-BR', {
-    month: 'long',
-    year: 'numeric',
-  })
-  return formatted.charAt(0).toUpperCase() + formatted.slice(1).replace('.', '')
 }
 
 function appointmentStatus(status?: string | null) {
@@ -293,6 +283,21 @@ function DayButton({
     (slot) => slot.unavailableReason === 'horario_passado' && !slot.appointment
   ).length || 0
   const dateValue = parseInputDate(date)
+  const muted = selected ? 'text-primary-100' : 'text-slate-500'
+
+  let detail: React.ReactNode
+  if (loading) detail = 'Carregando...'
+  else if (!data?.allowed) detail = 'Fechado'
+  else if (!free && past) detail = occupied ? `${occupied} atendido(s)` : 'Encerrado'
+  else detail = (
+    <>
+      {occupied ? (
+        <><strong className={selected ? 'text-white' : 'text-slate-900'}>{occupied}</strong> {occupied === 1 ? 'marcada' : 'marcadas'}</>
+      ) : (
+        <><strong className={selected ? 'text-white' : 'text-primary-700'}>{free}</strong> livres</>
+      )}
+    </>
+  )
 
   return (
     <button
@@ -300,45 +305,97 @@ function DayButton({
       type="button"
       onClick={onClick}
       className={cn(
-        'min-w-0 rounded-lg px-2.5 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 sm:px-3',
+        'min-w-0 rounded-md border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2',
         selected
-          ? 'bg-slate-900 text-white shadow-sm'
-          : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+          ? 'border-primary-600 bg-primary-600 text-white'
+          : today
+            ? 'border-primary-300 bg-white hover:bg-primary-50/50'
+            : 'border-slate-200 bg-white hover:bg-slate-50',
+        !selected && !data?.allowed && !loading && 'bg-slate-50 text-slate-400'
       )}
       aria-pressed={selected}
       aria-label={`Ver agenda de ${formatDateHeading(date)}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className={cn(
-          'text-[10px] font-semibold uppercase tracking-[0.12em]',
-          selected ? 'text-slate-300' : 'text-slate-500'
-        )}>
-          {dateValue.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}
-        </span>
-        {today ? (
-          <span className={cn(
-            'rounded-full px-1.5 py-0.5 text-[9px] font-semibold',
-            selected ? 'bg-white/15 text-white' : 'bg-primary-100 text-primary-700'
-          )}>
-            Hoje
-          </span>
-        ) : null}
-      </div>
-      <p className={cn('mt-1 text-lg font-semibold', selected ? 'text-white' : 'text-slate-950')}>
+      <p className={cn('text-xs font-medium capitalize', muted)}>
+        {dateValue.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}
+        {today ? <span className={cn('ml-1 font-semibold', selected ? 'text-white' : 'text-primary-700')}>· hoje</span> : null}
+      </p>
+      <p className={cn('text-xl font-semibold tabular-nums leading-tight', selected ? 'text-white' : 'text-slate-950')}>
         {dateValue.toLocaleDateString('pt-BR', { day: '2-digit' })}
       </p>
-      {loading ? (
-        <p className={cn('mt-1 text-[10px]', selected ? 'text-slate-300' : 'text-slate-400')}>Carregando...</p>
-      ) : data?.allowed ? (
-        <p className={cn('mt-1 truncate text-[10px]', selected ? 'text-slate-300' : 'text-slate-500')}>
-          <strong className={cn('font-semibold', selected ? 'text-white' : 'text-cyan-700')}>{free}</strong> livres
-          {occupied ? <> · <strong className={cn('font-semibold', selected ? 'text-white' : 'text-slate-700')}>{occupied}</strong> ocupados</> : null}
-          {past ? <> · <strong className={cn('font-semibold', selected ? 'text-white' : 'text-slate-500')}>{past}</strong> encerrados</> : null}
-        </p>
-      ) : (
-        <p className={cn('mt-1 truncate text-[10px] font-medium', selected ? 'text-slate-300' : 'text-slate-400')}>Sem atendimento</p>
-      )}
+      <p className={cn('mt-0.5 truncate text-xs', muted)}>{detail}</p>
     </button>
+  )
+}
+
+function MiniMonth({
+  selectedDate,
+  today,
+  appointments,
+  onSelect,
+}: {
+  selectedDate: string
+  today: string
+  appointments: CalendarAppointment[]
+  onSelect: (date: string) => void
+}) {
+  const month = selectedDate.slice(0, 7)
+  const grid = buildMonthGrid(month)
+  const counts = new Map<string, number>()
+  appointments.forEach((item) => {
+    if (!item.scheduledAt || item.status === 'cancelado') return
+    const key = dateToInput(new Date(item.scheduledAt))
+    counts.set(key, (counts.get(key) || 0) + 1)
+  })
+  const goMonth = (offset: number) => onSelect(`${shiftMonth(month, offset)}-01`)
+
+  return (
+    <section className="rounded-lg border border-slate-200 bg-white p-4" aria-label="Calendário do mês">
+      <div className="mb-3 flex items-center justify-between">
+        <p className="text-base font-semibold text-slate-950 first-letter:uppercase">{formatMonthHeading(month)}</p>
+        <div className="flex gap-1">
+          <button type="button" onClick={() => goMonth(-1)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Mês anterior">
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={() => goMonth(1)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Próximo mês">
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 text-center text-xs font-medium text-slate-400">
+        {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((label, index) => <span key={index} className="py-1">{label}</span>)}
+      </div>
+      <div className="grid grid-cols-7 gap-y-0.5 text-center">
+        {grid.map((day) => {
+          const count = counts.get(day.key) || 0
+          const selected = day.key === selectedDate
+          return (
+            <button
+              key={day.key}
+              type="button"
+              onClick={() => onSelect(day.key)}
+              aria-label={`${formatDateHeading(day.key)}${count ? `, ${count} consulta(s)` : ''}`}
+              aria-pressed={selected}
+              className={cn(
+                'relative mx-auto flex h-9 w-9 flex-col items-center justify-center rounded-md text-sm tabular-nums transition-colors',
+                selected
+                  ? 'bg-primary-600 font-semibold text-white'
+                  : day.key === today
+                    ? 'font-semibold text-primary-700 ring-1 ring-inset ring-primary-300 hover:bg-primary-50'
+                    : day.isCurrentMonth
+                      ? 'text-slate-800 hover:bg-slate-100'
+                      : 'text-slate-300 hover:bg-slate-50'
+              )}
+            >
+              {day.date.getDate()}
+              {count ? (
+                <span className={cn('absolute bottom-1 h-1 w-1 rounded-full', selected ? 'bg-white' : 'bg-primary-500')} aria-hidden="true" />
+              ) : null}
+            </button>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 
@@ -541,7 +598,7 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
   }, [selectedDate])
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-col gap-3 p-3 sm:p-4 lg:p-5">
+    <div className="mx-auto flex min-h-0 w-full max-w-[1480px] flex-col gap-6 px-4 py-6 lg:px-8">
       <AgendaQuickScheduleModal
         agendaId={agendaId}
         open={quickModalOpen}
@@ -561,96 +618,65 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
         }}
       />
 
-      <section className="rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="agenda-title">
-        <div className="flex flex-col gap-4 px-4 py-4 lg:px-5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700">
-              <Stethoscope className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 id="agenda-title" className="truncate text-xl font-semibold text-slate-950">
-                  {selectedAgenda?.title || 'Agenda'}
-                </h1>
-                {selectedAgenda ? (
-                  <span
-                    className={cn(
-                      'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
-                      selectedAgenda.status === 'ativa'
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-slate-100 text-slate-500'
-                    )}
-                  >
-                    {selectedAgenda.status === 'ativa' ? 'Ativa' : 'Inativa'}
-                  </span>
-                ) : null}
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <BrainCircuit className="h-3.5 w-3.5 text-primary-600" aria-hidden="true" />
-                  {selectedAgenda?.specialty || 'Carregando especialidade'}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <FileText className="h-3.5 w-3.5 text-cyan-600" aria-hidden="true" />
-                  <strong className="font-medium text-slate-700">{formContext.name}</strong>
-                  <span className="hidden sm:inline">· {formContext.detail}</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {canConfigureForm ? (
-              <Link
-                href={configurableFormId ? `/formularios/${configurableFormId}` : '/formularios'}
-                className="inline-flex min-h-10 items-center gap-2 rounded-md border border-primary-200 bg-primary-50 px-3 text-sm font-medium text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-100"
-              >
-                <Wrench className="h-4 w-4" aria-hidden="true" />
-                {configurableFormId ? 'Configurar formulário' : 'Criar ou escolher formulário'}
-              </Link>
-            ) : null}
-            <Link
-              href="/settings"
-              aria-label="Configurar agenda"
-              className="inline-flex min-h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-            >
-              <Settings2 className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Configurar agenda</span>
-            </Link>
-            <Button variant="primary" className="min-h-10" onClick={() => setQuickModalOpen(true)}>
-              <CalendarPlus className="h-4 w-4" />
-              Agendar
-            </Button>
-          </div>
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between" aria-labelledby="agenda-title">
+        <div className="min-w-0">
+          <p className="text-sm text-slate-500">
+            {selectedAgenda?.specialty || 'Agenda'}
+            {selectedAgenda && selectedAgenda.status !== 'ativa' ? <span className="ml-2 font-medium text-amber-700">Inativa</span> : null}
+          </p>
+          <h1 id="agenda-title" className="mt-1 truncate text-[28px] font-semibold leading-tight tracking-tight text-slate-950">
+            {selectedAgenda?.title || 'Agenda'}
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Prontuário usado: <span className="font-medium text-slate-800">{formContext.name}</span>
+            <span className="hidden sm:inline"> · {formContext.detail}</span>
+          </p>
         </div>
-        <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-3 lg:px-5">
-          <label htmlFor="agenda-select" className="sr-only">Selecionar agenda</label>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Visualizando</span>
-            <select
-              id="agenda-select"
-              value={agendaId}
-              onChange={(event) => router.push(`/agendas/${event.target.value}`)}
-              className="form-input max-w-md bg-white py-1.5 text-sm"
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(agendasQuery.data?.agendas.length || 0) > 1 ? (
+            <>
+              <label htmlFor="agenda-select" className="sr-only">Trocar de agenda</label>
+              <select
+                id="agenda-select"
+                value={agendaId}
+                onChange={(event) => router.push(`/agendas/${event.target.value}`)}
+                className="form-input h-10 w-auto max-w-[16rem] py-2"
+              >
+                {(agendasQuery.data?.agendas || []).map((agenda) => (
+                  <option key={agenda.id} value={agenda.id}>
+                    {agenda.title} ({agenda.specialty})
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : null}
+          {canConfigureForm ? (
+            <Link
+              href={configurableFormId ? `/formularios/${configurableFormId}` : '/formularios'}
+              className="btn-secondary h-10"
             >
-              {(agendasQuery.data?.agendas || []).map((agenda) => (
-                <option key={agenda.id} value={agenda.id}>
-                  {agenda.specialty} · {agenda.title}
-                </option>
-              ))}
-            </select>
-          </div>
+              <Wrench className="h-4 w-4" aria-hidden="true" />
+              {configurableFormId ? 'Configurar formulário' : 'Escolher formulário'}
+            </Link>
+          ) : null}
+          <Link href="/settings" aria-label="Configurar agenda" title="Configurar agenda" className="btn-secondary h-10 px-3">
+            <Settings2 className="h-4 w-4" aria-hidden="true" />
+          </Link>
+          <Button variant="primary" className="h-10" onClick={() => setQuickModalOpen(true)}>
+            <CalendarPlus className="h-4 w-4" />
+            Agendar
+          </Button>
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label="Navegação por período">
-        <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between lg:px-5">
-          <div>
-            <p className="text-base font-semibold text-slate-950">{formatMonth(selectedDate)}</p>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Semana de {formatWeekRange(weekDates)} · {calendarQuery.data?.stats.scheduledThisMonthCount || 0} no mês
-            </p>
-          </div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="min-w-0 space-y-4">
+      <section className="rounded-lg border border-slate-200 bg-white" aria-label="Navegação por período">
+        <div className="flex flex-col gap-3 px-4 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-base font-semibold text-slate-950">
+            Semana de {formatWeekRange(weekDates)}
+          </p>
           <div className="flex flex-wrap items-center gap-1.5">
             <Button
               size="icon"
@@ -663,14 +689,6 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
             <Button className="h-9 px-3" onClick={() => setSelectedDate(today)}>
               Hoje
             </Button>
-            <label htmlFor="agenda-date" className="sr-only">Ir para a data</label>
-            <input
-              id="agenda-date"
-              type="date"
-              value={selectedDate}
-              onChange={(event) => setSelectedDate(event.target.value)}
-              className="form-input h-9 w-auto py-1.5 text-sm"
-            />
             <Button
               size="icon"
               className="h-9 w-9"
@@ -681,8 +699,8 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
             </Button>
           </div>
         </div>
-        <div className="scrollbar-hide overflow-x-auto p-2 sm:p-3">
-          <div className="grid min-w-[680px] grid-cols-7 gap-1.5">
+        <div className="scrollbar-hide overflow-x-auto p-3">
+          <div className="grid min-w-[640px] grid-cols-7 gap-1.5">
             {weekDates.map((date, index) => (
               <DayButton
                 key={date}
@@ -699,37 +717,25 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
         </div>
       </section>
 
-      <section className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white" aria-labelledby="day-timeline-title">
-        <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-3 lg:flex-row lg:items-center lg:justify-between lg:px-5">
+      <section className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white" aria-labelledby="day-timeline-title">
+        <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary-600">
-              Linha do tempo do dia
+            <h2 id="day-timeline-title" className="text-lg font-semibold text-slate-950 first-letter:uppercase">{formatDateHeading(selectedDate)}</h2>
+            <p className="mt-0.5 text-sm text-slate-500">
+              {selectedDayData?.allowed
+                ? [
+                    `${selectedSlots.length} horários`,
+                    `${freeCount} ${freeCount === 1 ? 'livre' : 'livres'}`,
+                    `${occupiedCount} ${occupiedCount === 1 ? 'ocupado' : 'ocupados'}`,
+                    pastCount ? `${pastCount} já passaram` : null,
+                  ].filter(Boolean).join(' · ')
+                : 'Sem atendimento nesta data'}
             </p>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <h2 id="day-timeline-title" className="text-base font-semibold text-slate-950">{formatDateHeading(selectedDate)}</h2>
-              {selectedDayData?.allowed ? (
-                <div className="flex items-center gap-1.5 text-[11px]">
-                  <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-700">
-                    {selectedSlots.length} horários
-                  </span>
-                  <span className="rounded-full bg-cyan-50 px-2 py-1 text-cyan-700">
-                    {freeCount} livres
-                  </span>
-                  <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">
-                    {occupiedCount} ocupados
-                  </span>
-                  {pastCount ? (
-                    <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-600">
-                      {pastCount} encerrados
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
           </div>
 
+          {selectedDayData?.allowed ? (
           <div
-            className="scrollbar-hide flex max-w-full overflow-x-auto rounded-md border border-slate-200 bg-slate-50 p-0.5"
+            className="scrollbar-hide flex w-fit max-w-full overflow-x-auto rounded-md border border-slate-200 bg-slate-50 p-0.5"
             aria-label="Filtrar horários"
             role="group"
           >
@@ -740,7 +746,7 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
                 onClick={() => setFilter(item.id)}
                 aria-label={`${item.label}: ${filterCounts[item.id]} horário(s)`}
                 className={cn(
-                  'whitespace-nowrap rounded px-2.5 py-1.5 text-xs font-medium',
+                  'whitespace-nowrap rounded px-3 py-1.5 text-sm font-medium',
                   filter === item.id
                     ? 'bg-white text-slate-950 shadow-sm'
                     : 'text-slate-500 hover:text-slate-800'
@@ -748,12 +754,13 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
                 aria-pressed={filter === item.id}
               >
                 {item.label}
-                <span aria-hidden="true" className={cn('ml-1 text-[10px]', filter === item.id ? 'text-slate-500' : 'text-slate-400')}>
+                <span aria-hidden="true" className="ml-1.5 text-xs tabular-nums text-slate-400">
                   {filterCounts[item.id]}
                 </span>
               </button>
             ))}
           </div>
+          ) : null}
         </div>
 
         {!selectedDayQuery || selectedDayQuery.isLoading ? (
@@ -764,20 +771,24 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
             onRetry={() => void selectedDayQuery.refetch()}
           />
         ) : !selectedDayData?.allowed ? (
-          <EmptyState
-            title="Dia indisponível para atendimento"
-            description={selectedDayData?.reason || 'A agenda não libera horários nesta data.'}
-          />
+          <div className="flex flex-col gap-3 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-600">{selectedDayData?.reason || 'A agenda não libera horários nesta data.'}</p>
+            <Link href="/settings" className="text-sm font-medium text-primary-700 hover:text-primary-800">Ajustar dias de atendimento</Link>
+          </div>
         ) : !visibleSlots.length ? (
           <EmptyState
             title="Nenhum horário neste filtro"
             description="Escolha outro status para visualizar a linha do tempo do dia."
           />
         ) : (
-          <div className="min-h-[280px] bg-slate-50/40 px-3 py-4 sm:px-5">
-            <ol className="mx-auto max-w-6xl space-y-2.5">
-              {visibleSlots.map((slot) => {
+          <div className="min-h-[280px] px-3 py-4 sm:px-5">
+            <ol className="space-y-1">
+              {visibleSlots.map((slot, slotIndex) => {
                 const status = getSlotStatus(slot)
+                const shiftHeader =
+                  slotIndex === 0 || visibleSlots[slotIndex - 1].shiftLabel !== slot.shiftLabel ? (
+                    <p className="pb-1 pt-3 text-xs font-semibold text-slate-500 first:pt-0">{slot.shiftLabel}</p>
+                  ) : null
                 const appointment = slot.appointment
                 const canManage =
                   appointment && appointmentStatus(appointment.status) === 'reserved'
@@ -799,21 +810,56 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
                   : currentTemplateOption
                 const runtime = appointment ? getAppointmentContext(appointment, pinnedOption) : null
 
+                if (!appointment) {
+                  return (
+                    <li key={slot.isoDateTime}>
+                      {shiftHeader}
+                      <div
+                        className={cn(
+                          'group grid grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-2.5 py-0.5 sm:grid-cols-[4.5rem_minmax(0,1fr)] sm:gap-3'
+                        )}
+                      >
+                        <time dateTime={slot.isoDateTime} className={cn('text-right text-base tabular-nums', slot.available ? 'font-medium text-slate-700' : 'text-slate-400')}>
+                          {slot.label}
+                        </time>
+                        {slot.available ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInitialSlot(slot.isoDateTime)
+                              setQuickModalOpen(true)
+                            }}
+                            aria-label={`Agendar às ${slot.label}`}
+                            className="flex h-9 items-center justify-between rounded-md border border-dashed border-slate-300 px-3 text-left text-sm text-slate-500 transition-colors hover:border-primary-400 hover:bg-primary-50/50 hover:text-primary-800 focus-visible:border-primary-500"
+                          >
+                            Livre
+                            <span className="inline-flex items-center gap-1 font-medium text-primary-700 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                              <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" /> Agendar
+                            </span>
+                          </button>
+                        ) : (
+                          <div className="h-9 rounded-md bg-slate-50 px-3 text-sm leading-9 text-slate-400">{status.description}</div>
+                        )}
+                      </div>
+                    </li>
+                  )
+                }
+
                 return (
-                  <li
-                    key={slot.isoDateTime}
+                  <li key={slot.isoDateTime}>
+                  {shiftHeader}
+                  <div
                     className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-start gap-2.5 sm:grid-cols-[4.5rem_minmax(0,1fr)] sm:gap-3"
                   >
                     <time
                       dateTime={slot.isoDateTime}
-                      className="flex items-center justify-end gap-1.5 pt-3 text-right text-sm font-semibold tabular-nums text-slate-900"
+                      className="flex items-center justify-end gap-1.5 pt-3 text-right text-base font-semibold tabular-nums text-slate-900"
                     >
-                      <span className={cn('h-2 w-2 shrink-0 rounded-full border', status.dotClass)} aria-hidden="true" />
                       {slot.label}
                     </time>
                     <article
                       className={cn(
-                        'min-w-0 rounded-xl border px-3 py-3 sm:px-4',
+                        'min-w-0 rounded-lg border px-3 py-3 sm:px-4',
                         slot.available
                           ? 'border-dashed shadow-none'
                           : slot.unavailableReason === 'horario_passado' && !appointment
@@ -825,7 +871,7 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
                       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className={cn('truncate text-sm font-semibold', slot.available ? 'text-slate-700' : 'text-slate-950')}>
+                            <h3 className={cn('truncate text-base font-semibold', slot.available ? 'text-slate-600 font-medium' : 'text-slate-950')}>
                               {appointment?.patientName || (
                                 slot.unavailableReason === 'horario_passado'
                                   ? 'Horário encerrado'
@@ -837,7 +883,7 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
                             {!slot.available ? (
                               <span
                                 className={cn(
-                                  'rounded-full px-2 py-1 text-[10px] font-semibold',
+                                  'rounded px-2 py-0.5 text-xs font-medium',
                                   status.badgeClass
                                 )}
                               >
@@ -845,7 +891,7 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
                               </span>
                             ) : null}
                           </div>
-                          <p className="mt-1 truncate text-xs text-slate-500">
+                          <p className="mt-0.5 truncate text-sm text-slate-500">
                             {appointment?.chiefComplaint || `${slot.shiftLabel} · ${status.description}`}
                           </p>
 
@@ -853,7 +899,7 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
                           (runtime.formName || runtime.consentLabel || runtime.aiLabel) ? (
                             <div className="mt-2.5 flex flex-wrap gap-1.5">
                               {runtime.formName ? (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-primary-50 px-2 py-1 text-[10px] font-medium text-primary-700">
+                                <span className="inline-flex items-center gap-1 rounded bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700">
                                   <FileText className="h-3 w-3" aria-hidden="true" />
                                   {runtime.formName}
                                   {runtime.version ? ` · v${runtime.version}` : ''}
@@ -862,7 +908,7 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
                               {runtime.consentLabel ? (
                                 <span
                                   className={cn(
-                                    'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium',
+                                    'inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium',
                                     runtime.consentPositive
                                       ? 'bg-emerald-50 text-emerald-700'
                                       : 'bg-amber-50 text-amber-700'
@@ -879,14 +925,14 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
                               {runtime.aiLabel ? (
                                 <span
                                   className={cn(
-                                    'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium',
+                                    'inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium',
                                     runtime.aiPositive
                                       ? 'bg-cyan-50 text-cyan-700'
                                       : 'bg-slate-100 text-slate-600'
                                   )}
                                 >
                                   {runtime.aiPositive ? (
-                                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                                    <BrainCircuit className="h-3 w-3" aria-hidden="true" />
                                   ) : (
                                     <BrainCircuit className="h-3 w-3" aria-hidden="true" />
                                   )}
@@ -913,7 +959,7 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
                             <>
                               <Link
                                 href={`/consultations/${appointment.id}`}
-                                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
                                 aria-label={`Abrir consulta de ${appointment.patientName}`}
                               >
                                 {appointmentStatus(appointment.status) === 'completed' ? (
@@ -935,6 +981,7 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
                         </div>
                       </div>
                     </article>
+                  </div>
                   </li>
                 )
               })}
@@ -943,6 +990,35 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
         )}
 
       </section>
+      </div>
+
+      <aside className="space-y-6 xl:sticky xl:top-6 xl:self-start">
+        <MiniMonth
+          selectedDate={selectedDate}
+          today={today}
+          appointments={calendarQuery.data?.appointments || []}
+          onSelect={setSelectedDate}
+        />
+
+        <section className="rounded-lg border border-slate-200 bg-white" aria-labelledby="month-numbers-title">
+          <h2 id="month-numbers-title" className="border-b border-slate-200 px-4 py-3 text-base font-semibold text-slate-950">
+            Resumo do mês
+          </h2>
+          <dl className="divide-y divide-slate-100">
+            {[
+              { label: 'Consultas marcadas', value: calendarQuery.data?.stats.scheduledThisMonthCount },
+              { label: 'Aguardando atendimento', value: calendarQuery.data?.stats.waitingConsultationsCount },
+              { label: 'Finalizadas', value: calendarQuery.data?.stats.completedConsultationsCount },
+            ].map((row) => (
+              <div key={row.label} className="flex items-baseline justify-between px-4 py-2.5">
+                <dt className="text-sm text-slate-600">{row.label}</dt>
+                <dd className="text-lg font-semibold tabular-nums text-slate-950">{row.value ?? '–'}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </aside>
+      </div>
 
       {agendasQuery.isError ? (
         <ErrorState

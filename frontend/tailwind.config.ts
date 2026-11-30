@@ -11,11 +11,16 @@ const config: Config = {
     extend: {
       colors: {
         primary: {
-          50: '#eff6ff',
-          100: '#dbeafe',
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
+          50: '#eef6f7',
+          100: '#d6eaed',
+          200: '#b0d6dc',
+          300: '#7fb9c3',
+          400: '#4d98a5',
+          500: '#2f7c8a',
+          600: '#1f6573',
+          700: '#19535f',
+          800: '#17444e',
+          900: '#163a42',
         },
         medical: {
           bg: '#f8fafc',
@@ -24,6 +29,9 @@ const config: Config = {
           text: '#1e293b',
           muted: '#64748b',
         },
+      },
+      fontFamily: {
+        sans: ['var(--font-sans)', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
       },
       animation: {
         'pulse-recording': 'pulse-recording 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',

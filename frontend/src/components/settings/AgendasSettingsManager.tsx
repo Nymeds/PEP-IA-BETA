@@ -49,7 +49,7 @@ const topicOptions = [
   {
     id: 'turnos',
     label: 'Turnos',
-    description: 'Horarios de atendimento, duracao e vagas por turno.',
+    description: 'Horários de atendimento, duração e vagas por turno.',
   },
   {
     id: 'revisao',
@@ -396,22 +396,19 @@ export function AgendasSettingsManager() {
   const currentTopic = topicOptions.find((topic) => topic.id === activeTopic) || topicOptions[0]
 
   return (
-    <div className="mx-auto flex max-w-[1440px] flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
-      <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
+    <div className="mx-auto flex max-w-[1440px] flex-col gap-5 px-4 py-6 lg:px-8">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">
-            Configuração da agenda
-          </p>
-          <h1 className="text-2xl font-bold text-slate-950 sm:text-3xl">Gerenciamento de agendas</h1>
-          <p className="mt-1.5 text-sm text-slate-500">
-            {agendas.length} agenda(s) cadastrada(s) · {activeAgendasCount} ativa(s)
+          <h2 className="text-base font-semibold text-slate-950">Suas agendas</h2>
+          <p className="mt-0.5 text-sm text-slate-500">
+            {agendas.length} agenda(s) cadastrada(s) · {activeAgendasCount} ativa(s). Cada agenda define a especialidade, o prontuário e os horários de atendimento.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => void handleStartCreate()}
-          className="btn-primary"
+          className="btn-primary self-start sm:self-auto"
         >
           <Plus className="h-4 w-4" />
           Nova agenda
@@ -419,7 +416,7 @@ export function AgendasSettingsManager() {
       </header>
 
       <div className="grid items-start gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
-        <aside className="overflow-hidden rounded-2xl border border-slate-200 bg-white xl:sticky xl:top-24">
+        <aside className="overflow-hidden rounded-lg border border-slate-200 bg-white xl:sticky xl:top-24">
           <div className="border-b border-slate-200 p-4">
             <label className="form-label" htmlFor="agenda-specialty-filter">Filtrar por especialidade</label>
             <select
@@ -472,7 +469,7 @@ export function AgendasSettingsManager() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-xs uppercase tracking-[0.16em] text-slate-400">
+                          <p className="text-sm text-slate-500">
                             {agenda.specialty}
                           </p>
                           <p className="mt-1 text-sm font-semibold text-slate-900">{agenda.title}</p>
@@ -522,7 +519,7 @@ export function AgendasSettingsManager() {
         </aside>
 
         {!isCreating && !selectedAgendaId ? (
-          <section className="flex min-h-[440px] items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+          <section className="flex min-h-[440px] items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center">
             <div className="max-w-sm">
               <CalendarClock className="mx-auto h-10 w-10 text-slate-300" aria-hidden="true" />
               <h2 className="mt-4 text-lg font-semibold text-slate-900">Selecione ou crie uma agenda</h2>
@@ -533,15 +530,15 @@ export function AgendasSettingsManager() {
           </section>
         ) : (
         <div className="flex min-w-0 flex-col gap-4">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-4">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
                   <Stethoscope className="h-5 w-5" />
                 </div>
 
                 <div className="min-w-0">
-                  <p className="text-xs uppercase tracking-[0.18em] text-slate-400">
+                  <p className="text-sm text-slate-500">
                     {isCreating ? 'Nova agenda' : 'Agenda selecionada'}
                   </p>
                   <h2 className="mt-1 truncate text-xl font-semibold text-slate-950 sm:text-2xl">
@@ -607,12 +604,12 @@ export function AgendasSettingsManager() {
           </section>
 
           <section className={cn(
-            'rounded-2xl border p-5 sm:p-6',
+            'rounded-lg border p-5 sm:p-6',
             'border-primary-200 bg-primary-50/60'
           )}>
             <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-start 2xl:justify-between">
               <div className="flex min-w-0 items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary-600 shadow-sm ring-1 ring-slate-200">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-primary-600 shadow-sm ring-1 ring-slate-200">
                   <Wrench className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div>
@@ -641,7 +638,7 @@ export function AgendasSettingsManager() {
                         {publishedFormsQuery.isLoading
                           ? 'Carregando prontuários publicados...'
                           : defaultPublishedForm
-                            ? `Padrão pessoal — ${formOptionLabel(defaultPublishedForm)}`
+                            ? `Padrão pessoal: ${formOptionLabel(defaultPublishedForm)}`
                             : 'Selecione um prontuário publicado'}
                       </option>
                       {form.formTemplateId && !selectedPublishedForm && selectedAgendaWithForm ? (
@@ -678,7 +675,7 @@ export function AgendasSettingsManager() {
             ) : null}
           </section>
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
             <nav className="overflow-x-auto border-b border-slate-200 px-2 pt-2" aria-label="Seções da configuração">
               <div className="flex min-w-max gap-1" role="tablist">
                 {topicOptions.map((topic) => (
@@ -755,7 +752,7 @@ export function AgendasSettingsManager() {
                           onClick={() => toggleWeekday(weekday.value)}
                           aria-pressed={isActive}
                           className={cn(
-                            'min-h-16 rounded-xl border px-2 py-3 text-center transition-colors',
+                            'min-h-16 rounded-lg border px-2 py-3 text-center transition-colors',
                             isActive
                               ? 'border-primary-500 bg-primary-50 text-primary-700'
                               : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
@@ -769,7 +766,7 @@ export function AgendasSettingsManager() {
                   </div>
                 </div>
 
-                <label className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5">
+                <label className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3.5">
                   <div>
                     <p className="text-sm font-semibold text-slate-900">Atendimento em feriados</p>
                     <p className="mt-1 text-xs text-slate-500">Libera horários também em feriados nacionais.</p>
@@ -817,7 +814,7 @@ export function AgendasSettingsManager() {
                     <div
                       key={shift.id}
                       className={cn(
-                        'rounded-xl border px-4 py-4 transition-colors',
+                        'rounded-lg border px-4 py-4 transition-colors',
                         shift.enabled ? 'border-slate-200 bg-white' : 'border-slate-200 bg-slate-50'
                       )}
                     >
@@ -886,20 +883,20 @@ export function AgendasSettingsManager() {
             {activeTopic === 'revisao' && (
               <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
                 <div className="space-y-4">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4">
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-4">
                     <div className="flex items-center gap-2 text-slate-900">
                       <CircleCheck className="h-4 w-4 text-emerald-600" />
                       <p className="text-sm font-semibold">Resumo operacional</p>
                     </div>
                     <div className="mt-4 grid gap-3 md:grid-cols-2">
                       <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-                        <p className="text-xs uppercase tracking-[0.16em] text-slate-400">Dias</p>
+                        <p className="text-sm text-slate-500">Dias</p>
                         <p className="mt-1 text-sm font-semibold text-slate-900">
                           {formatWeekdaySummary(form.activeWeekDays)}
                         </p>
                       </div>
                       <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-                        <p className="text-xs uppercase tracking-[0.16em] text-slate-400">Duração</p>
+                        <p className="text-sm text-slate-500">Duração</p>
                         <p className="mt-1 text-sm font-semibold text-slate-900">
                           {form.appointmentDurationMinutes} min
                         </p>
@@ -907,7 +904,7 @@ export function AgendasSettingsManager() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-slate-200 bg-white">
+                  <div className="rounded-lg border border-slate-200 bg-white">
                     <div className="border-b border-slate-100 px-4 py-4">
                       <p className="text-sm font-semibold text-slate-900">Turnos habilitados</p>
                     </div>
@@ -935,8 +932,8 @@ export function AgendasSettingsManager() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4">
-                  <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Checklist</p>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-4">
+                  <p className="text-sm text-slate-500">Checklist</p>
                   <div className="mt-4 space-y-3">
                     <div className="flex items-start gap-3">
                       <CalendarRange className="mt-0.5 h-4 w-4 text-primary-600" />

@@ -48,15 +48,15 @@ export function RetentionSettingsCard() {
   }
 
   return (
-    <section className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 sm:py-6" aria-labelledby="retention-title">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section className="mx-auto max-w-[1440px] px-4 py-6 lg:px-8" aria-labelledby="retention-title">
+      <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex gap-3">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white">
               <Database className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Privacidade e ciclo de vida</p>
+              <p className="text-sm text-slate-500">Privacidade e ciclo de vida</p>
               <h2 id="retention-title" className="mt-1 text-xl font-semibold text-slate-950">Retenção documental</h2>
               <p className="mt-1 max-w-3xl text-sm text-slate-600">
                 Os pisos de segurança não podem ser reduzidos. Áudio, prontuário compartilhável e registro
@@ -76,7 +76,7 @@ export function RetentionSettingsCard() {
         </div>
 
         <div className="mt-6 grid gap-4 md:grid-cols-3">
-          <label className="rounded-xl border border-slate-200 p-4 text-sm font-medium text-slate-800">
+          <label className="rounded-lg border border-slate-200 p-4 text-sm font-medium text-slate-800">
             Áudio da consulta (dias)
             <input
               className="mt-2 w-full rounded-lg border-slate-300"
@@ -88,7 +88,7 @@ export function RetentionSettingsCard() {
             />
             <span className="mt-2 block text-xs font-normal text-slate-500">Mínimo do beta: {minimums.audioRetentionDays} dias.</span>
           </label>
-          <label className="rounded-xl border border-slate-200 p-4 text-sm font-medium text-slate-800">
+          <label className="rounded-lg border border-slate-200 p-4 text-sm font-medium text-slate-800">
             Prontuário compartilhável (anos)
             <input
               className="mt-2 w-full rounded-lg border-slate-300"
@@ -100,7 +100,7 @@ export function RetentionSettingsCard() {
             />
             <span className="mt-2 block text-xs font-normal text-slate-500">Mínimo: {minimums.sharedRecordRetentionYears} anos.</span>
           </label>
-          <label className="rounded-xl border border-slate-200 p-4 text-sm font-medium text-slate-800">
+          <label className="rounded-lg border border-slate-200 p-4 text-sm font-medium text-slate-800">
             Registro clínico restrito (anos)
             <input
               className="mt-2 w-full rounded-lg border-slate-300"
@@ -114,7 +114,7 @@ export function RetentionSettingsCard() {
           </label>
         </div>
 
-        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
           <input
             type="checkbox"
             className="mt-0.5 rounded border-amber-400 text-amber-700"

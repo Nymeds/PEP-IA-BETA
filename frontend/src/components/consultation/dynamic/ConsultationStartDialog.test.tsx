@@ -50,7 +50,7 @@ describe('ConsultationStartDialog', () => {
     }))
     expect(startButton).toBeEnabled()
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /Não me lembrar novamente/i }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Deixar esta confirmação marcada/i }))
     fireEvent.click(startButton)
     expect(onStart).toHaveBeenCalledWith(true)
   })
@@ -62,7 +62,7 @@ describe('ConsultationStartDialog', () => {
     expect(screen.getByRole('checkbox', {
       name: /Estou ciente dos requisitos para iniciar esta consulta/i,
     })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: /Não me lembrar novamente/i })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Deixar esta confirmação marcada/i })).toBeChecked()
     expect(screen.getByRole('button', { name: 'Iniciar consulta' })).toBeEnabled()
   })
 

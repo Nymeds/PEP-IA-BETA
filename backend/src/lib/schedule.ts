@@ -248,12 +248,12 @@ export function validateScheduleSettings(settings: NormalizedScheduleSettings) {
   }
 
   if (!settings.shifts.some((shift) => shift.enabled && shift.slots > 0)) {
-    throw new Error('Ative ao menos um turno com vagas disponiveis')
+    throw new Error('Ative ao menos um turno com vagas disponíveis')
   }
 
   for (const shift of settings.shifts) {
     if (!isTime(shift.start) || !isTime(shift.end)) {
-      throw new Error(`Horario invalido no turno ${shift.label}`)
+      throw new Error(`Horário inválido no turno ${shift.label}`)
     }
 
     if (shift.enabled && shift.slots <= 0) {
@@ -265,7 +265,7 @@ export function validateScheduleSettings(settings: NormalizedScheduleSettings) {
     const durationNeeded = shift.slots * settings.appointmentDurationMinutes
 
     if (endMinutes <= startMinutes) {
-      throw new Error(`O horario final do turno ${shift.label} precisa ser maior que o inicial`)
+      throw new Error(`O horário final do turno ${shift.label} precisa ser maior que o inicial`)
     }
 
     if (shift.enabled && durationNeeded > endMinutes - startMinutes) {
@@ -300,7 +300,7 @@ export function getDateAvailability(
   ) {
     return {
       allowed: false,
-      reason: 'A agenda selecionada esta inativa',
+      reason: 'A agenda selecionada está inativa',
       isHoliday,
     }
   }
@@ -308,7 +308,7 @@ export function getDateAvailability(
   if (!settings.activeWeekDays.includes(weekDay)) {
     return {
       allowed: false,
-      reason: 'O medico nao atende neste dia da semana conforme a agenda configurada',
+      reason: 'O profissional não atende neste dia da semana conforme a agenda configurada',
       isHoliday,
     }
   }
@@ -316,7 +316,7 @@ export function getDateAvailability(
   if (isHoliday && !settings.workOnHolidays) {
     return {
       allowed: false,
-      reason: 'A agenda atual nao permite atendimento em feriados',
+      reason: 'A agenda atual não permite atendimento em feriados',
       isHoliday,
     }
   }

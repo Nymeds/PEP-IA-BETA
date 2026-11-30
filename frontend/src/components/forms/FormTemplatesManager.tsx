@@ -6,21 +6,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
-  CheckCircle2,
   Clock3,
   Copy,
   FileClock,
   FilePlus2,
-  Files,
   MoreHorizontal,
   Pencil,
   Plus,
   Rocket,
   Star,
-  Wrench,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { cn } from '@/components/shared/utils'
@@ -124,7 +122,7 @@ function VersionsDialog({ template, onClose }: { template: ClinicalFormTemplate;
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/45 p-4" onMouseDown={onClose}>
       <div
-        className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+        className="w-full max-w-lg overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="versions-title"
@@ -206,7 +204,7 @@ function NameDialog({
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/45 p-4" onMouseDown={() => !busy && onClose()}>
       <form
-        className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl"
+        className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-5 shadow-xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="name-dialog-title"
@@ -263,6 +261,14 @@ function NameDialog({
       </form>
     </div>
   )
+}
+
+function hasUnpublishedChanges(template: ClinicalFormTemplate) {
+  if (!template.latestVersion) return true
+  const draftUpdatedAt = new Date(template.updatedAt).getTime()
+  const publishedAt = new Date(template.latestVersion.publishedAt).getTime()
+  if (Number.isNaN(draftUpdatedAt) || Number.isNaN(publishedAt)) return true
+  return draftUpdatedAt - publishedAt > 2000
 }
 
 export function FormTemplatesManager() {
@@ -371,7 +377,7 @@ export function FormTemplatesManager() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-[1320px] px-4 py-6 lg:px-8 lg:py-8">
       {nameDialog ? (
         <NameDialog
           dialog={nameDialog}
@@ -385,40 +391,34 @@ export function FormTemplatesManager() {
       ) : null}
       {versionsTemplate ? <VersionsDialog template={versionsTemplate} onClose={() => setVersionsTemplate(null)} /> : null}
 
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">
-            <Wrench className="h-4 w-4" aria-hidden="true" />
-            Meu formulário
-          </div>
-          <h1 className="text-2xl font-bold text-slate-950 sm:text-3xl">Formulários clínicos</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
-            Organize campos, permissões da IA e documentos clínicos. Agendamentos usam sempre uma versão publicada.
-          </p>
-        </div>
-        <Button variant="primary" onClick={() => setNameDialog({ mode: 'create' })}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Novo formulário
-        </Button>
-      </header>
+      <PageHeader
+        title="Formulários clínicos"
+        description="Monte os campos do prontuário e defina o que a IA pode preencher. As consultas usam sempre a última versão publicada."
+        actions={
+          <Button variant="primary" onClick={() => setNameDialog({ mode: 'create' })}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Novo formulário
+          </Button>
+        }
+      />
 
-      <section className="mt-6 grid gap-3 sm:grid-cols-3" aria-label="Resumo dos formulários">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <section className="grid gap-3 sm:grid-cols-3" aria-label="Resumo dos formulários">
+        <div className="rounded-lg border border-slate-200 bg-white px-5 py-4">
           <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-amber-50 p-2 text-amber-700"><Pencil className="h-4 w-4" /></div>
-            <div><p className="text-2xl font-semibold text-slate-950">{counts.rascunho}</p><p className="text-xs text-slate-500">Rascunhos</p></div>
+            
+            <div><p className="text-2xl font-semibold text-slate-950">{counts.rascunho}</p><p className="text-sm text-slate-500">Rascunhos</p></div>
           </div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="rounded-lg border border-slate-200 bg-white px-5 py-4">
           <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-emerald-50 p-2 text-emerald-700"><CheckCircle2 className="h-4 w-4" /></div>
-            <div><p className="text-2xl font-semibold text-slate-950">{counts.publicado}</p><p className="text-xs text-slate-500">Publicados</p></div>
+            
+            <div><p className="text-2xl font-semibold text-slate-950">{counts.publicado}</p><p className="text-sm text-slate-500">Publicados</p></div>
           </div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="rounded-lg border border-slate-200 bg-white px-5 py-4">
           <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-primary-50 p-2 text-primary-700"><Star className="h-4 w-4" /></div>
-            <div><p className="text-sm font-semibold text-slate-950">{templates.filter((item) => item.isDefault).length}</p><p className="text-xs text-slate-500">Padrões por especialidade</p></div>
+            
+            <div><p className="text-2xl font-semibold text-slate-950">{templates.filter((item) => item.isDefault).length}</p><p className="text-sm text-slate-500">Padrões por especialidade</p></div>
           </div>
         </div>
       </section>
@@ -465,20 +465,19 @@ export function FormTemplatesManager() {
         <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {visibleTemplates.map((template) => {
             const archiveRestriction = getArchiveRestriction(template)
+            const pendingChanges = hasUnpublishedChanges(template)
             return (
-              <article key={template.id} className="relative flex min-h-64 flex-col overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm">
+              <article key={template.id} className="relative flex min-h-64 flex-col overflow-visible rounded-lg border border-slate-200 bg-white">
               <div className="flex items-start justify-between gap-3 p-5">
                 <div className="flex min-w-0 items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
-                    <Files className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
+                                    <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className={cn('rounded-full border px-2 py-0.5 text-[11px] font-semibold', STATUS_STYLE[template.status])}>{STATUS_LABEL[template.status]}</span>
-                      {template.isDefault ? <span className="inline-flex items-center gap-1 rounded-full border border-primary-200 bg-primary-50 px-2 py-0.5 text-[11px] font-semibold text-primary-700"><Star className="h-3 w-3" />Padrão</span> : null}
+                      <span className={cn('rounded border px-2 py-0.5 text-xs font-medium', STATUS_STYLE[template.status])}>{STATUS_LABEL[template.status]}</span>
+                      {template.isDefault ? <span className="inline-flex items-center gap-1 rounded border border-primary-200 bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700"><Star className="h-3 w-3" />Padrão</span> : null}
+                      {template.status !== 'arquivado' && template.latestVersion && pendingChanges ? <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">Alterações não publicadas</span> : null}
                     </div>
-                    <h2 className="mt-2 truncate text-base font-semibold text-slate-950" title={template.name}>{template.name}</h2>
-                    <p className="mt-0.5 text-xs text-slate-500">{specialtyLabel(template.specialtyCode)}</p>
+                    <h2 className="mt-2 line-clamp-2 text-lg font-semibold leading-snug text-slate-950" title={template.name}>{template.name}</h2>
+                    <p className="mt-0.5 text-sm text-slate-500">{specialtyLabel(template.specialtyCode)}</p>
                   </div>
                 </div>
 
@@ -516,13 +515,13 @@ export function FormTemplatesManager() {
                 </div>
               </div>
 
-              <div className="mx-5 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3 text-xs">
+              <div className="mx-5 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3 text-sm">
                 <div>
-                  <p className="text-slate-400">Versão publicada</p>
+                  <p className="text-slate-500">Versão publicada</p>
                   <p className="mt-1 font-semibold text-slate-800">{template.latestVersion ? `v${template.latestVersion.version}` : 'Nenhuma'}</p>
                 </div>
                 <div>
-                  <p className="text-slate-400">Última edição</p>
+                  <p className="text-slate-500">Última edição</p>
                   <p className="mt-1 font-semibold text-slate-800">{formatDate(template.updatedAt)}</p>
                 </div>
               </div>
@@ -534,8 +533,13 @@ export function FormTemplatesManager() {
                   </Link>
                 ) : null}
                 {template.status !== 'arquivado' ? (
-                  <Button className="flex-1" onClick={() => void runCommand('publish', template)} disabled={commandMutation.isPending}>
-                    <Rocket className="h-4 w-4" />Publicar
+                  <Button
+                    className="flex-1"
+                    onClick={() => void runCommand('publish', template)}
+                    disabled={commandMutation.isPending || !pendingChanges}
+                    title={pendingChanges ? 'Publicar o rascunho como nova versão' : 'O rascunho é igual à versão publicada'}
+                  >
+                    <Rocket className="h-4 w-4" />{pendingChanges ? (template.latestVersion ? 'Publicar alterações' : 'Publicar') : 'Publicado'}
                   </Button>
                 ) : (
                   <Button className="flex-1" onClick={() => setVersionsTemplate(template)}><Clock3 className="h-4 w-4" />Versões</Button>
@@ -544,6 +548,17 @@ export function FormTemplatesManager() {
               </article>
             )
           })}
+          {visibleTemplates.length && filter !== 'arquivado' ? (
+            <button
+              type="button"
+              onClick={() => setNameDialog({ mode: 'create' })}
+              className="flex min-h-64 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-white/60 p-6 text-center transition-colors hover:border-primary-300 hover:bg-primary-50/40"
+            >
+              <FilePlus2 className="h-6 w-6 text-slate-500" aria-hidden="true" />
+              <span className="text-base font-semibold text-slate-900">Criar outro formulário</span>
+              <span className="max-w-xs text-sm text-slate-500">Parta de um modelo base e ajuste os campos, as abas e o que a IA pode preencher.</span>
+            </button>
+          ) : null}
         </div>
       </section>
     </div>

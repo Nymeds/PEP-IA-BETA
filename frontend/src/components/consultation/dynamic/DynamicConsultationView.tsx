@@ -1141,9 +1141,15 @@ export function DynamicConsultationView({ consultation }: Props) {
               <span className={cn('rounded-full border px-2 py-1 text-[11px] font-semibold', status.className)}>
                 {status.label}
               </span>
-              <span className="hidden rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600 sm:inline-flex">
-                Formulário clínico
-              </span>
+              {currentConsultation.patient?.allergies ? (
+                <span
+                  className="inline-flex max-w-[16rem] items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700"
+                  title={`Alergias: ${currentConsultation.patient.allergies}`}
+                >
+                  <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Alergias: {currentConsultation.patient.allergies}</span>
+                </span>
+              ) : null}
             </div>
             <p className="mt-1 truncate text-xs text-slate-500">
               {runtime.template.name} · versão {runtime.template.version} · {activeDocument?.label || 'Documento'}
@@ -1331,11 +1337,17 @@ export function DynamicConsultationView({ consultation }: Props) {
                   )}>
                     <TabIcon className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <span className="min-w-0 flex-1 truncate">{tab.label}</span>
+                  <span className="min-w-0 flex-1 leading-snug">{tab.label}</span>
                   {requiredMissing ? (
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-100 px-1.5 text-[9px] font-bold text-amber-700">{requiredMissing}</span>
+                    <span
+                      className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-100 px-1.5 text-[9px] font-bold text-amber-700"
+                      title={`${requiredMissing} campo(s) obrigatório(s) pendente(s)`}
+                      aria-label={`${requiredMissing} campo(s) obrigatório(s) pendente(s)`}
+                    >
+                      {requiredMissing}
+                    </span>
                   ) : (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-label="Campos obrigatórios preenchidos" />
                   )}
                 </button>
               )
@@ -1344,10 +1356,10 @@ export function DynamicConsultationView({ consultation }: Props) {
         </aside>
 
         <main className={cn(
-          'min-h-0 min-w-0 flex-1 touch-pan-y overflow-y-scroll overscroll-contain bg-[radial-gradient(circle_at_top_left,_rgba(219,234,254,0.38),_transparent_34%),linear-gradient(to_bottom,_#f8fafc,_#f4f7fb)] [scrollbar-gutter:stable]',
+          'min-h-0 min-w-0 flex-1 touch-pan-y overflow-y-scroll overscroll-contain bg-slate-50 [scrollbar-gutter:stable]',
           mobileView === 'formulario' ? 'block' : 'hidden md:block'
         )}>
-          <div className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/90 px-3 py-3 backdrop-blur-xl lg:px-6">
+          <div className="sticky top-0 z-10 border-b border-slate-200/80 bg-white px-3 py-3 lg:px-6">
             <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2">
               <div className="grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-100/80 p-1" role="tablist" aria-label="Documento clínico">
                 <button

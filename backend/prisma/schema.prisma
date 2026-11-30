@@ -24,6 +24,7 @@ model User {
   formDefaults            ClinicalFormDefault[]
   audioRetentionPolicy    AudioRetentionPolicy?
   retentionDeletionEvents RetentionDeletionEvent[]
+  aiRuns                  AiRun[]
 }
 
 model Schedule {
@@ -602,4 +603,33 @@ model ConsultationVersion {
   consultation Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
 
   @@unique([consultationId, version])
+}
+
+// Uma linha por chamada de IA. Somente metadados: nenhum texto clinico,
+// prompt ou resposta e gravado aqui.
+model AiRun {
+  id                 String   @id @default(cuid())
+  userId             String
+  consultationId     String?
+  operation          String
+  promptVersion      String
+  model              String
+  reasoningEffort    String?
+  status             String
+  responseId         String?
+  inputTokens        Int      @default(0)
+  outputTokens       Int      @default(0)
+  cachedTokens       Int      @default(0)
+  latencyMs          Int      @default(0)
+  acceptedCount      Int?
+  riskAlertCount     Int?
+  rejectedByKindJson String?
+  errorMessage       String?
+  createdAt          DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([consultationId])
+  @@index([operation, promptVersion])
 }

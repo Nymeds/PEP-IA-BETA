@@ -63,14 +63,14 @@ export async function listFormTemplates(
   try {
     const status = req.query?.status?.trim()
     if (status && !['rascunho', 'publicado', 'arquivado'].includes(status)) {
-      return reply.status(400).send({ error: 'Status de formulario invalido' })
+      return reply.status(400).send({ error: 'Status de formulário inválido' })
     }
     const specialtyCode = req.query?.specialtyCode?.trim().toLowerCase()
     const templates = await listOwnedFormTemplates(req.authUser!.id, { specialtyCode, status })
     return reply.send({ items: templates.map(serializeFormTemplate) })
   } catch (error) {
     return reply.status(statusForError(error)).send({
-      error: errorMessage(error, 'Nao foi possivel listar os formularios'),
+      error: errorMessage(error, 'Não foi possível listar os formulários'),
     })
   }
 }
@@ -83,10 +83,10 @@ export async function createFormTemplate(
     const name = req.body?.name?.trim() || ''
     const specialtyCode = req.body?.specialtyCode?.trim().toLowerCase() || ''
     if (name.length < 2 || name.length > 120) {
-      return reply.status(400).send({ error: 'Informe um nome de formulario entre 2 e 120 caracteres' })
+      return reply.status(400).send({ error: 'Informe um nome de formulário entre 2 e 120 caracteres' })
     }
     if (!specialtyCode) {
-      return reply.status(400).send({ error: 'Informe a especialidade do formulario' })
+      return reply.status(400).send({ error: 'Informe a especialidade do formulário' })
     }
 
     const template = await createOwnedFormTemplate({
@@ -99,7 +99,7 @@ export async function createFormTemplate(
     return reply.status(201).send({ template: serializeFormTemplate(template) })
   } catch (error) {
     return reply.status(statusForError(error)).send({
-      error: errorMessage(error, 'Nao foi possivel criar o formulario'),
+      error: errorMessage(error, 'Não foi possível criar o formulário'),
     })
   }
 }
@@ -109,7 +109,7 @@ export async function getFormTemplate(
   reply: FastifyReply
 ) {
   const template = await getOwnedFormTemplate(req.authUser!.id, req.params.id)
-  if (!template) return reply.status(404).send({ error: 'Formulario nao encontrado' })
+  if (!template) return reply.status(404).send({ error: 'Formulário não encontrado' })
   return reply.send({ template: serializeFormTemplate(template) })
 }
 
@@ -129,13 +129,13 @@ export async function updateFormTemplate(
       req.body.description !== null &&
       req.body.description.length > 1000
     ) {
-      return reply.status(400).send({ error: 'A descricao deve ter no maximo 1000 caracteres' })
+      return reply.status(400).send({ error: 'A descricao deve ter no máximo 1000 caracteres' })
     }
     const expectedUpdatedAt = req.body?.expectedUpdatedAt
       ? new Date(req.body.expectedUpdatedAt)
       : undefined
     if (expectedUpdatedAt && Number.isNaN(expectedUpdatedAt.getTime())) {
-      return reply.status(400).send({ error: 'Revisao esperada do formulario invalida' })
+      return reply.status(400).send({ error: 'Revisão esperada do formulário inválida' })
     }
 
     const template = await updateOwnedFormTemplate({
@@ -146,7 +146,7 @@ export async function updateFormTemplate(
       draftDefinition: req.body?.draftDefinition,
       expectedUpdatedAt,
     })
-    if (!template) return reply.status(404).send({ error: 'Formulario nao encontrado' })
+    if (!template) return reply.status(404).send({ error: 'Formulário não encontrado' })
     return reply.send({ template: serializeFormTemplate(template) })
   } catch (error) {
     if (error instanceof FormTemplateRevisionConflictError) {
@@ -156,7 +156,7 @@ export async function updateFormTemplate(
       })
     }
     return reply.status(statusForError(error)).send({
-      error: errorMessage(error, 'Nao foi possivel salvar o formulario'),
+      error: errorMessage(error, 'Não foi possível salvar o formulário'),
     })
   }
 }
@@ -167,7 +167,7 @@ export async function publishFormTemplate(
 ) {
   try {
     const version = await publishOwnedFormTemplate(req.authUser!.id, req.params.id)
-    if (!version) return reply.status(404).send({ error: 'Formulario nao encontrado' })
+    if (!version) return reply.status(404).send({ error: 'Formulário não encontrado' })
     const template = await getOwnedFormTemplate(req.authUser!.id, req.params.id)
     return reply.status(201).send({
       template: template ? serializeFormTemplate(template) : null,
@@ -175,7 +175,7 @@ export async function publishFormTemplate(
     })
   } catch (error) {
     return reply.status(statusForError(error)).send({
-      error: errorMessage(error, 'Nao foi possivel publicar o formulario'),
+      error: errorMessage(error, 'Não foi possível publicar o formulário'),
     })
   }
 }
@@ -186,11 +186,11 @@ export async function copyFormTemplate(
 ) {
   try {
     const template = await copyOwnedFormTemplate(req.authUser!.id, req.params.id, req.body?.name)
-    if (!template) return reply.status(404).send({ error: 'Formulario nao encontrado' })
+    if (!template) return reply.status(404).send({ error: 'Formulário não encontrado' })
     return reply.status(201).send({ template: serializeFormTemplate(template) })
   } catch (error) {
     return reply.status(statusForError(error)).send({
-      error: errorMessage(error, 'Nao foi possivel copiar o formulario'),
+      error: errorMessage(error, 'Não foi possível copiar o formulário'),
     })
   }
 }
@@ -201,11 +201,11 @@ export async function setDefaultFormTemplate(
 ) {
   try {
     const template = await setOwnedDefaultFormTemplate(req.authUser!.id, req.params.id)
-    if (!template) return reply.status(404).send({ error: 'Formulario nao encontrado' })
+    if (!template) return reply.status(404).send({ error: 'Formulário não encontrado' })
     return reply.send({ template: serializeFormTemplate(template) })
   } catch (error) {
     return reply.status(statusForError(error)).send({
-      error: errorMessage(error, 'Nao foi possivel definir o formulario padrao'),
+      error: errorMessage(error, 'Não foi possível definir o formulário padrao'),
     })
   }
 }
@@ -216,11 +216,11 @@ export async function archiveFormTemplate(
 ) {
   try {
     const template = await archiveOwnedFormTemplate(req.authUser!.id, req.params.id)
-    if (!template) return reply.status(404).send({ error: 'Formulario nao encontrado' })
+    if (!template) return reply.status(404).send({ error: 'Formulário não encontrado' })
     return reply.send({ template: serializeFormTemplate(template) })
   } catch (error) {
     return reply.status(statusForError(error)).send({
-      error: errorMessage(error, 'Nao foi possivel arquivar o formulario'),
+      error: errorMessage(error, 'Não foi possível arquivar o formulário'),
     })
   }
 }
@@ -230,6 +230,6 @@ export async function listFormTemplateVersions(
   reply: FastifyReply
 ) {
   const versions = await listOwnedFormTemplateVersions(req.authUser!.id, req.params.id)
-  if (!versions) return reply.status(404).send({ error: 'Formulario nao encontrado' })
+  if (!versions) return reply.status(404).send({ error: 'Formulário não encontrado' })
   return reply.send({ items: versions.map(serializeFormTemplateVersion) })
 }

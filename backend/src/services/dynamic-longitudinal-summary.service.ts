@@ -35,6 +35,8 @@ const SUMMARY_SCHEMA = {
   required: ['overview', 'activeProblems', 'medications', 'allergies', 'recommendations'],
 }
 
+export const LONGITUDINAL_SUMMARY_PROMPT_VERSION = 'resumo-longitudinal-v1'
+
 export async function summarizeDynamicLongitudinalRecord(input: {
   ownerId: string
   records: DynamicLongitudinalRecord[]
@@ -62,6 +64,11 @@ Retorne somente o objeto definido no schema.`,
     maxOutputTokens: 2600,
     promptCacheKey,
     safetyIdentifier: input.ownerId,
+    telemetry: {
+      operation: 'resumo_longitudinal',
+      promptVersion: LONGITUDINAL_SUMMARY_PROMPT_VERSION,
+      ownerId: input.ownerId,
+    },
   })
   return response.data
 }

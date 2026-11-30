@@ -259,7 +259,7 @@ test('modal de entrada libera somente o início e mantém os consentimentos clí
   await dialog.getByRole('checkbox', {
     name: /Estou ciente dos requisitos para iniciar esta consulta/i,
   }).check()
-  await dialog.getByRole('checkbox', { name: /Não me lembrar novamente/i }).check()
+  await dialog.getByRole('checkbox', { name: /Deixar esta confirmação marcada/i }).check()
   await dialog.getByRole('button', { name: 'Iniciar consulta' }).click()
 
   await expect(dialog).not.toBeVisible()

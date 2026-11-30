@@ -164,7 +164,7 @@ const medicamentos: RepeaterColumn[] = [
 
 const definition: ClinicalFormDefinition = {
   schemaVersion: 'clinical-form-v1',
-  name: 'Prontuario essencial de Psicologia',
+  name: 'Prontuário essencial de Psicologia',
   specialtyCode: 'psicologia',
   defaultDocumentFormat: 'SOAP',
   documents: [

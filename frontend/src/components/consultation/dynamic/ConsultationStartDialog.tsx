@@ -11,7 +11,6 @@ import {
   FileText,
   Loader2,
   ShieldCheck,
-  Sparkles,
   Users,
   X,
 } from 'lucide-react'
@@ -146,15 +145,10 @@ export function ConsultationStartDialog({
         aria-describedby="consultation-start-description"
         className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20"
       >
-        <div className="relative shrink-0 overflow-hidden border-b border-slate-200 bg-gradient-to-br from-blue-50 via-white to-cyan-50 px-5 py-5 sm:px-6">
-          <div className="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-blue-100/60 blur-2xl" aria-hidden="true" />
-          <div className="relative flex items-start gap-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-white text-blue-700 shadow-sm">
-              <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
-            </div>
+        <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-5 sm:px-6">
+          <div className="flex items-start gap-4">
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-700">Etapa de entrada</p>
-              <h2 id="consultation-start-title" className="mt-1 text-xl font-semibold text-slate-950">
+              <h2 id="consultation-start-title" className="text-lg font-semibold text-slate-950">
                 Antes de iniciar o atendimento
               </h2>
               <p id="consultation-start-description" className="mt-1.5 text-sm leading-6 text-slate-600">
@@ -165,7 +159,7 @@ export function ConsultationStartDialog({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="rounded-lg p-2 text-slate-400 hover:bg-white hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50"
+              className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-50"
               aria-label="Fechar e preparar depois"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -284,7 +278,7 @@ export function ConsultationStartDialog({
                     Registre separadamente a decisão do paciente e de cada participante ativo.
                   </li>
                   <li className="flex gap-2.5">
-                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
+                    <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
                     Revise profissionalmente todo conteúdo sugerido pela IA antes de incorporá-lo ao prontuário.
                   </li>
                 </ul>
@@ -332,9 +326,9 @@ export function ConsultationStartDialog({
                 className="mt-0.5 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
               />
               <span>
-                <span className="block text-sm font-medium text-slate-800">Não me lembrar novamente</span>
+                <span className="block text-sm font-medium text-slate-800">Deixar esta confirmação marcada nas próximas consultas</span>
                 <span className="mt-0.5 block text-xs leading-5 text-slate-500">
-                  Nas próximas consultas, esta confirmação ficará marcada. O modal continuará aparecendo para você iniciar o atendimento.
+                  Esta janela continua aparecendo antes de cada atendimento, mas a caixa acima já virá marcada.
                 </span>
               </span>
             </label>

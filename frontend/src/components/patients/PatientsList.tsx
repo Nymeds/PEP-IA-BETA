@@ -15,6 +15,7 @@ import {
 import { api } from '@/services/api'
 import { calcAge, format } from '../shared/utils'
 import { Button } from '@/components/ui/Button'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState'
 
 const PAGE_SIZE = 25
@@ -45,17 +46,17 @@ export function PatientsList() {
   const totalPages = Math.max(1, Math.ceil((response?.total || 0) / PAGE_SIZE))
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4 lg:p-6">
-      <header className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-950">Pacientes</h1>
-          <p className="mt-0.5 text-sm text-slate-500">{response?.total || 0} paciente(s) encontrado(s)</p>
-        </div>
-        <Link href="/patients/new" className="btn-primary justify-center">
-          <Plus className="h-4 w-4" />
-          Novo paciente
-        </Link>
-      </header>
+    <div className="mx-auto w-full max-w-[1320px] px-4 py-6 lg:px-8 lg:py-8">
+      <PageHeader
+        title="Pacientes"
+        description={`${response?.total || 0} paciente(s) cadastrado(s)`}
+        actions={
+          <Link href="/patients/new" className="btn-primary justify-center">
+            <Plus className="h-4 w-4" />
+            Novo paciente
+          </Link>
+        }
+      />
 
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         <div className="flex flex-col gap-2 border-b border-slate-200 p-3 lg:flex-row lg:items-center">
@@ -105,13 +106,14 @@ export function PatientsList() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-[760px] w-full table-fixed">
-              <thead className="bg-slate-50 text-left text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-                <tr className="h-9">
-                  <th className="w-[38%] px-4">Paciente</th>
-                  <th className="w-[24%] px-4">Contato</th>
-                  <th className="px-4">Última consulta</th>
-                  <th className="w-24 px-4 text-right">Ação</th>
+            <table className="min-w-[900px] w-full table-fixed">
+              <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-500">
+                <tr className="h-10">
+                  <th className="w-[32%] px-5">Paciente</th>
+                  <th className="w-[18%] px-5">Contato</th>
+                  <th className="w-[22%] px-5">Alertas clínicos</th>
+                  <th className="px-5">Última consulta</th>
+                  <th className="w-20 px-5 text-right"><span className="sr-only">Ação</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -119,26 +121,36 @@ export function PatientsList() {
                   const last = patient.consultations?.[0]
                   const hasRisk = Boolean(patient.allergies || patient.chronicDiseases)
                   return (
-                    <tr key={patient.id} className="h-14 border-t border-slate-100 hover:bg-slate-50/70">
-                      <td className="px-4 py-2">
+                    <tr key={patient.id} className="h-16 border-t border-slate-100 hover:bg-slate-50/70">
+                      <td className="px-5 py-2">
                         <Link href={`/patients/${patient.id}`} className="flex min-w-0 items-center gap-3">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-50 text-xs font-semibold text-primary-700">{patient.name.charAt(0).toUpperCase()}</div>
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-semibold text-primary-700">{patient.name.charAt(0).toUpperCase()}</div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <p className="truncate text-sm font-semibold text-slate-900">{patient.name}</p>
+                              <p className="truncate text-base font-semibold text-slate-900">{patient.name}</p>
                               {hasRisk ? <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-500" aria-label="Possui alerta clínico" /> : null}
                               {patient.quickCreated ? <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">Completar cadastro</span> : null}
                             </div>
-                            <p className="truncate text-xs text-slate-500">{calcAge(patient.birthDate)}{patient.sex ? ` · ${patient.sex}` : ''}{patient.cpf ? ` · CPF ${patient.cpf}` : ''}</p>
+                            <p className="truncate text-sm text-slate-500">{calcAge(patient.birthDate)}{patient.sex ? ` · ${patient.sex}` : ''}{patient.cpf ? ` · CPF ${patient.cpf}` : ''}</p>
                           </div>
                         </Link>
                       </td>
-                      <td className="px-4 py-2 text-sm text-slate-600">{patient.phone || patient.email || 'Não informado'}</td>
-                      <td className="px-4 py-2">
-                        <p className="truncate text-sm text-slate-700">{last?.chiefComplaint || (last ? 'Consulta sem queixa' : 'Sem consultas')}</p>
-                        {last ? <p className="text-xs text-slate-400">{format(last.scheduledAt || last.createdAt)}</p> : null}
+                      <td className="px-5 py-2 text-base text-slate-700">{patient.phone || patient.email || <span className="text-slate-400">Não informado</span>}</td>
+                      <td className="px-5 py-2">
+                        {hasRisk ? (
+                          <div className="min-w-0 text-sm">
+                            {patient.allergies ? <p className="truncate text-red-700" title={patient.allergies}>Alergia: {patient.allergies}</p> : null}
+                            {patient.chronicDiseases ? <p className="truncate text-amber-700" title={patient.chronicDiseases}>{patient.chronicDiseases}</p> : null}
+                          </div>
+                        ) : (
+                          <span className="text-sm text-slate-400">Nenhum registrado</span>
+                        )}
                       </td>
-                      <td className="px-4 py-2 text-right">
+                      <td className="px-5 py-2">
+                        <p className="truncate text-base text-slate-800">{last?.chiefComplaint || (last ? 'Consulta sem queixa' : 'Sem consultas')}</p>
+                        {last ? <p className="text-sm text-slate-500">{format(last.scheduledAt || last.createdAt)}</p> : null}
+                      </td>
+                      <td className="px-5 py-2 text-right">
                         <Link href={`/patients/${patient.id}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-white" aria-label={`Abrir prontuário de ${patient.name}`} title="Abrir prontuário">
                           <ExternalLink className="h-3.5 w-3.5" />
                         </Link>
@@ -153,7 +165,7 @@ export function PatientsList() {
 
         {response?.total ? (
           <footer className="flex items-center justify-between border-t border-slate-200 px-4 py-2.5">
-            <p className="text-xs text-slate-500">Página {page + 1} de {totalPages}</p>
+            <p className="text-sm text-slate-500">Página {page + 1} de {totalPages}</p>
             <div className="flex gap-1">
               <Button size="icon" className="h-8 w-8" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))} aria-label="Página anterior"><ChevronLeft className="h-4 w-4" /></Button>
               <Button size="icon" className="h-8 w-8" disabled={!response.nextCursor} onClick={() => setPage((value) => value + 1)} aria-label="Próxima página"><ChevronRight className="h-4 w-4" /></Button>

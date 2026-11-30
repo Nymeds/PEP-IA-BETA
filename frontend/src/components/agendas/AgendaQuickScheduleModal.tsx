@@ -124,7 +124,7 @@ export function AgendaQuickScheduleModal({
 
   const helperLabel = useMemo(() => {
     if (selectedPatient) return `${selectedPatient.name} selecionado`
-    if (search.trim().length >= 2) return `Cadastro rapido: ${search.trim()}`
+    if (search.trim().length >= 2) return `Cadastro rápido: ${search.trim()}`
     return 'Escolha ou digite um paciente'
   }, [search, selectedPatient])
 
@@ -140,12 +140,12 @@ export function AgendaQuickScheduleModal({
       >
         <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-400 mb-1">Agendamento rapido</p>
+            <p className="mb-0.5 text-sm text-slate-500">Agendamento rápido</p>
             <h3 id="agenda-quick-schedule-title" className="text-lg font-semibold text-slate-900 capitalize">
               {formatDateHeading(date)}
             </h3>
             <p className="text-sm text-slate-500 mt-1">
-              Selecione pelo nome e reserve um horario sem abrir o cadastro completo.
+              Selecione pelo nome e reserve um horário sem abrir o cadastro completo.
             </p>
           </div>
           <button type="button" onClick={onClose} className="btn-secondary p-2" aria-label="Fechar agendamento rápido">
@@ -156,7 +156,7 @@ export function AgendaQuickScheduleModal({
         <div className="grid lg:grid-cols-[1.05fr_1.2fr] gap-0 overflow-y-auto">
           <section className="p-6 border-b lg:border-b-0 lg:border-r border-slate-100">
             <label className="form-label">Paciente</label>
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 mb-4">
+            <div className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 mb-4">
               <Search className="w-4 h-4 text-slate-400" />
               <input
                 ref={searchInputRef}
@@ -170,12 +170,12 @@ export function AgendaQuickScheduleModal({
               />
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 mb-4">
-              <p className="text-xs uppercase tracking-[0.18em] text-slate-400 mb-1">Selecao atual</p>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 mb-4">
+              <p className="text-sm text-slate-500 mb-1">Seleção atual</p>
               <p className="text-sm font-medium text-slate-800">{helperLabel}</p>
               {!selectedPatient && search.trim().length >= 2 && (
                 <p className="text-xs text-slate-500 mt-1">
-                  Se o paciente nao existir, o sistema cria um cadastro rapido com esse nome.
+                  Se o paciente não existir, o sistema cria um cadastro rápido com esse nome.
                 </p>
               )}
             </div>
@@ -195,7 +195,7 @@ export function AgendaQuickScheduleModal({
                         setSearch(patient.name)
                       }}
                       className={cn(
-                        'w-full text-left rounded-xl border px-4 py-3 transition-colors',
+                        'w-full text-left rounded-lg border px-4 py-3 transition-colors',
                         active
                           ? 'border-primary-500 bg-primary-50'
                           : 'border-slate-200 hover:border-slate-300 bg-white'
@@ -208,7 +208,7 @@ export function AgendaQuickScheduleModal({
                             {patient.phone ||
                               patient.email ||
                               (patient.quickCreated
-                                ? 'Cadastro rapido'
+                                ? 'Cadastro rápido'
                                 : 'Sem contato informado')}
                           </p>
                         </div>
@@ -220,10 +220,10 @@ export function AgendaQuickScheduleModal({
                   )
                 })
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-6 text-center">
+                <div className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-6 text-center">
                   <p className="text-sm text-slate-500">Nenhum paciente encontrado com esse nome.</p>
                   <p className="text-xs text-slate-400 mt-1">
-                    Voce ainda pode fazer o cadastro rapido ao confirmar.
+                    Você ainda pode fazer o cadastro rápido ao confirmar.
                   </p>
                 </div>
               )}
@@ -232,23 +232,23 @@ export function AgendaQuickScheduleModal({
 
           <section className="p-6">
             {!slotsQuery.data ? (
-              <div className="text-sm text-slate-400 py-10 text-center">Carregando horarios...</div>
+              <div className="text-sm text-slate-400 py-10 text-center">Carregando horários...</div>
             ) : !slotsQuery.data.allowed ? (
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-6">
-                <p className="text-sm font-semibold text-amber-800">Dia indisponivel para atendimento</p>
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-5 py-6">
+                <p className="text-sm font-semibold text-amber-800">Dia indisponível para atendimento</p>
                 <p className="text-sm text-amber-700 mt-2">{slotsQuery.data.reason}</p>
               </div>
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-3 mb-5">
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
-                    <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Capacidade do dia</p>
+                  <div className="rounded-lg bg-slate-50 border border-slate-200 px-4 py-3">
+                    <p className="text-sm text-slate-500">Capacidade do dia</p>
                     <p className="text-sm font-medium text-slate-800 mt-1">
-                      {slotsQuery.data.occupiedCount} / {slotsQuery.data.maxAppointmentsPerDay} horario(s) ocupados
+                      {slotsQuery.data.occupiedCount} / {slotsQuery.data.maxAppointmentsPerDay} horário(s) ocupado(s)
                     </p>
                   </div>
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
-                    <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Turnos ativos</p>
+                  <div className="rounded-lg bg-slate-50 border border-slate-200 px-4 py-3">
+                    <p className="text-sm text-slate-500">Turnos ativos</p>
                     <p className="text-sm font-medium text-slate-800 mt-1">
                       {slotsQuery.data.enabledShiftCount} turno(s) configurado(s)
                     </p>
@@ -284,7 +284,7 @@ export function AgendaQuickScheduleModal({
                                   setSelectedSlot(slot.isoDateTime)
                                 }}
                                 className={cn(
-                                  'px-3 py-2 rounded-xl border text-sm transition-colors',
+                                  'px-3 py-2 rounded-lg border text-sm transition-colors',
                                   !slot.available
                                     ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
                                     : selectedSlot === slot.isoDateTime
@@ -310,7 +310,7 @@ export function AgendaQuickScheduleModal({
                         <Link
                           key={appointment.id}
                           href={`/consultations/${appointment.id}`}
-                          className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 hover:border-primary-300 hover:bg-primary-50/40 transition-colors"
+                          className="flex items-center justify-between rounded-lg border border-slate-200 px-4 py-3 hover:border-primary-300 hover:bg-primary-50/40 transition-colors"
                         >
                           <div>
                             <p className="text-sm font-medium text-slate-800">{appointment.patientName}</p>
@@ -336,8 +336,8 @@ export function AgendaQuickScheduleModal({
         <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between gap-3">
           <div className="text-sm text-slate-500">
             {selectedSlot
-              ? `Horario selecionado: ${formatDateTimeLabel(selectedSlot)}`
-              : 'Escolha um horario para continuar.'}
+              ? `Horário selecionado: ${formatDateTimeLabel(selectedSlot)}`
+              : 'Escolha um horário para continuar.'}
           </div>
           <div className="flex items-center gap-2">
             <button onClick={onClose} className="btn-secondary">

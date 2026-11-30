@@ -69,7 +69,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (error instanceof ApiError && (error.status === 401 || error.status === 404)) {
         if (error.status === 404) {
           console.warn(
-            'Endpoint /api/auth/me nao encontrado. Confirme se o backend foi reiniciado com a versao nova.'
+            'Não foi possível validar sua sessão. Confirme se o servidor está atualizado e em execução.'
           )
         }
       } else {
@@ -147,7 +147,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   if (isLoading) {
     return (
       <SessionContext.Provider value={value}>
-        <FullscreenState message="Carregando sua sessao..." />
+        <FullscreenState message="Carregando sua sessão..." />
       </SessionContext.Provider>
     )
   }

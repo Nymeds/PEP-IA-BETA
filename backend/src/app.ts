@@ -57,7 +57,7 @@ export function buildServer() {
         return
       }
 
-      callback(new Error('Origem nao permitida pelo CORS'), false)
+      callback(new Error('Origem não permitida pelo CORS'), false)
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
@@ -83,13 +83,13 @@ export function buildServer() {
     const token = getTokenFromRequest(request)
     if (!token) {
       clearAuthCookie(reply, request)
-      return reply.status(401).send({ error: 'Sessao expirada ou nao autenticada' })
+      return reply.status(401).send({ error: 'Sessão expirada ou não autenticada' })
     }
 
     const payload = verifyJwt(token)
     if (!payload) {
       clearAuthCookie(reply, request)
-      return reply.status(401).send({ error: 'Token invalido ou expirado' })
+      return reply.status(401).send({ error: 'Token inválido ou expirado' })
     }
 
     const user = await getPrisma().user.findUnique({
@@ -99,7 +99,7 @@ export function buildServer() {
 
     if (!user) {
       clearAuthCookie(reply, request)
-      return reply.status(401).send({ error: 'Usuario autenticado nao encontrado' })
+      return reply.status(401).send({ error: 'Usuário autenticado não encontrado' })
     }
 
     request.authUser = user
@@ -120,7 +120,7 @@ export function buildServer() {
     const statusCode = Number.isInteger(candidateStatus) && candidateStatus >= 400 ? candidateStatus : 500
     request.log.error({ requestId: request.id, name: normalizedError.name, statusCode }, 'Falha na requisicao')
     return reply.status(statusCode).send({
-      error: statusCode >= 500 ? 'Nao foi possivel concluir a operacao' : normalizedError.message,
+      error: statusCode >= 500 ? 'Não foi possível concluir a operação' : normalizedError.message,
       code: statusCode >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR',
       requestId: request.id,
     })

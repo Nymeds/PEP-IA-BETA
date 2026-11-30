@@ -127,7 +127,7 @@ function parseMonth(month?: string) {
   const value = month?.trim() || fallback
 
   if (!/^\d{4}-\d{2}$/.test(value)) {
-    throw new Error('Mes invalido. Use o formato AAAA-MM')
+    throw new Error('Mês inválido. Use o formato AAAA-MM')
   }
 
   const [year, monthValue] = value.split('-').map(Number)
@@ -139,12 +139,12 @@ function parseMonth(month?: string) {
 function parseDate(value?: string): { input: string; date: Date } {
   const input = value?.trim() || ''
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input)) {
-    throw new Error('Data invalida. Use o formato AAAA-MM-DD')
+    throw new Error('Data inválida. Use o formato AAAA-MM-DD')
   }
 
   const date = new Date(`${input}T00:00:00`)
   if (Number.isNaN(date.getTime())) {
-    throw new Error('Data invalida')
+    throw new Error('Data inválida')
   }
 
   return { input, date }
@@ -247,7 +247,7 @@ async function validateAgendaSlot(
   database: ScheduleQueryClient = getPrisma()
 ) {
   if (isScheduleSlotInPast(requestedAt)) {
-    throw createHttpError('Nao e possivel agendar consultas no passado', 400)
+    throw createHttpError('Não é possível agendar consultas no passado', 400)
   }
 
   const settings = fromPrismaScheduleSettings(agenda)
@@ -257,7 +257,7 @@ async function validateAgendaSlot(
   })
 
   if (!availability.allowed) {
-    throw createHttpError(availability.reason || 'Dia indisponivel na agenda', 400)
+    throw createHttpError(availability.reason || 'Dia indisponível na agenda', 400)
   }
 
   const dayAppointments = await listDayAppointments(userId, dateString, database)
@@ -267,13 +267,13 @@ async function validateAgendaSlot(
       normalizeConsultationStatus(appointment.status) !== CONSULTATION_STATUS.CANCELED
   )
   if (blockingAppointments.length >= getMaxAppointmentsPerDay(settings)) {
-    throw createHttpError('Nao ha mais vagas disponiveis para este dia', 409)
+    throw createHttpError('Não há mais vagas disponíveis para este dia', 409)
   }
 
   const requestedLocalDateTime = formatLocalDateTime(requestedAt)
   const generatedSlots = generateSlotsForDate(dateString, settings)
   if (!generatedSlots.some((slot) => slot.localDateTime === requestedLocalDateTime)) {
-    throw createHttpError('O horario informado nao pertence a um turno ativo da agenda', 400)
+    throw createHttpError('O horário informado não pertence a um turno ativo da agenda', 400)
   }
 
   if (
@@ -283,7 +283,7 @@ async function validateAgendaSlot(
         formatLocalDateTime(new Date(appointment.scheduledAt)) === requestedLocalDateTime
     )
   ) {
-    throw createHttpError('Este horario ja esta ocupado por outra consulta deste medico', 409)
+    throw createHttpError('Este horário já está ocupado por outra consulta deste profissional', 409)
   }
 
   return { settings, dayAppointments: blockingAppointments }
@@ -314,7 +314,7 @@ function parseAgendaPayload(body: ScheduleSettingsBody, existing?: ScheduleRecor
     body.specialtyCode === undefined
       ? existing?.specialtyCode || null
       : body.specialtyCode?.trim().toLowerCase() || null
-  if (!specialtyCode) throw createHttpError('Informe o codigo da especialidade da agenda', 400)
+  if (!specialtyCode) throw createHttpError('Informe o código da especialidade da agenda', 400)
   const specialtyChanged =
     body.specialtyCode !== undefined && specialtyCode !== (existing?.specialtyCode || null)
 
@@ -369,7 +369,7 @@ export async function createSchedule(
     return reply.status(201).send({ agenda: serializeAgenda(agenda) })
   } catch (error) {
     return reply.status(getErrorStatus(error, 400)).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel criar a agenda',
+      error: error instanceof Error ? error.message : 'Não foi possível criar a agenda',
     })
   }
 }
@@ -379,7 +379,7 @@ export async function getSchedule(
   reply: FastifyReply
 ) {
   const agenda = await findOwnedAgenda(req.params.agendaId, req.authUser!.id)
-  if (!agenda) return reply.status(404).send({ error: 'Agenda nao encontrada' })
+  if (!agenda) return reply.status(404).send({ error: 'Agenda não encontrada' })
   return reply.send({ agenda: serializeAgenda(agenda) })
 }
 
@@ -389,7 +389,7 @@ export async function updateSchedule(
 ) {
   try {
     const existing = await findOwnedAgenda(req.params.agendaId, req.authUser!.id)
-    if (!existing) return reply.status(404).send({ error: 'Agenda nao encontrada' })
+    if (!existing) return reply.status(404).send({ error: 'Agenda não encontrada' })
 
     const payload = parseAgendaPayload(req.body || {}, existing)
     await ensureSpecialtyProfile(payload.specialtyCode, payload.specialty)
@@ -413,7 +413,7 @@ export async function updateSchedule(
     return reply.send({ agenda: serializeAgenda(agenda) })
   } catch (error) {
     return reply.status(getErrorStatus(error, 400)).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel atualizar a agenda',
+      error: error instanceof Error ? error.message : 'Não foi possível atualizar a agenda',
     })
   }
 }
@@ -529,7 +529,7 @@ export async function getDashboard(
     })
   } catch (error) {
     return reply.status(400).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel carregar o dashboard',
+      error: error instanceof Error ? error.message : 'Não foi possível carregar o dashboard',
     })
   }
 }
@@ -540,7 +540,7 @@ export async function getCalendar(
 ) {
   try {
     const agenda = await findOwnedAgenda(req.params.agendaId, req.authUser!.id)
-    if (!agenda) return reply.status(404).send({ error: 'Agenda nao encontrada' })
+    if (!agenda) return reply.status(404).send({ error: 'Agenda não encontrada' })
 
     const { value, start, end } = parseMonth(req.query?.month)
     const appointments = await getPrisma().consultation.findMany({
@@ -581,7 +581,7 @@ export async function getCalendar(
     })
   } catch (error) {
     return reply.status(400).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel carregar o calendario',
+      error: error instanceof Error ? error.message : 'Não foi possível carregar o calendário',
     })
   }
 }
@@ -592,7 +592,7 @@ export async function getAvailableSlots(
 ) {
   try {
     const agenda = await findOwnedAgenda(req.params.agendaId, req.authUser!.id)
-    if (!agenda) return reply.status(404).send({ error: 'Agenda nao encontrada' })
+    if (!agenda) return reply.status(404).send({ error: 'Agenda não encontrada' })
 
     const { input, date } = parseDate(req.query?.date)
     const settings = fromPrismaScheduleSettings(agenda)
@@ -643,7 +643,7 @@ export async function getAvailableSlots(
     })
   } catch (error) {
     return reply.status(400).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel carregar os horarios',
+      error: error instanceof Error ? error.message : 'Não foi possível carregar os horários',
     })
   }
 }
@@ -664,7 +664,7 @@ export async function quickBookAppointment(
 
     const requestedAt = new Date(scheduledAt)
     if (Number.isNaN(requestedAt.getTime())) {
-      return reply.status(400).send({ error: 'Data e hora do agendamento invalidas' })
+      return reply.status(400).send({ error: 'Data e hora do agendamento inválidas' })
     }
 
     if (!patientId && !patientName) {
@@ -674,7 +674,7 @@ export async function quickBookAppointment(
     }
 
     const agenda = await findOwnedAgenda(req.params.agendaId, userId)
-    if (!agenda) return reply.status(404).send({ error: 'Agenda nao encontrada' })
+    if (!agenda) return reply.status(404).send({ error: 'Agenda não encontrada' })
 
     let pinnedForm
     try {
@@ -704,13 +704,13 @@ export async function quickBookAppointment(
         UPDATE "Schedule" SET "updatedAt" = "updatedAt" WHERE "id" = ${agenda.id}
       `
       if (lockedAgendaCount !== 1) {
-        throw createHttpError('Agenda nao encontrada', 404)
+        throw createHttpError('Agenda não encontrada', 404)
       }
       const lockedAgenda = await tx.schedule.findFirst({
         where: { id: agenda.id, userId },
       })
       if (!lockedAgenda) {
-        throw createHttpError('Agenda nao encontrada', 404)
+        throw createHttpError('Agenda não encontrada', 404)
       }
       const agendaChanged =
         lockedAgenda.updatedAt.getTime() !== agenda.updatedAt.getTime() ||
@@ -758,7 +758,7 @@ export async function quickBookAppointment(
       }
 
       if (!patient) {
-        throw createHttpError('Paciente nao encontrado para este usuario', 404)
+        throw createHttpError('Paciente não encontrado para este usuário', 404)
       }
 
       const created = await tx.consultation.create({
@@ -797,7 +797,7 @@ export async function quickBookAppointment(
       : ''
     if (['P1008', 'P2028', 'P2034'].includes(prismaCode)) {
       return reply.status(409).send({
-        error: 'O horario acabou de ser atualizado. Recarregue as vagas e tente novamente',
+        error: 'O horário acabou de ser atualizado. Recarregue as vagas e tente novamente',
       })
     }
     const status = getErrorStatus(error, 500)
@@ -826,10 +826,10 @@ export async function updateAppointment(
     const operation = req.body?.operation
     const reason = req.body?.reason?.trim() || ''
     if (!operation || !['reschedule', 'cancel', 'no_show'].includes(operation)) {
-      return reply.status(400).send({ error: 'Operacao de agendamento invalida' })
+      return reply.status(400).send({ error: 'Operação de agendamento inválida' })
     }
     if (!reason) {
-      return reply.status(400).send({ error: 'Informe o motivo da alteracao do agendamento' })
+      return reply.status(400).send({ error: 'Informe o motivo da alteração do agendamento' })
     }
 
     const prisma = getPrisma()
@@ -837,14 +837,14 @@ export async function updateAppointment(
       where: { id: req.params.consultationId, userId },
       include: { patient: true, schedule: true },
     })
-    if (!consultation) return reply.status(404).send({ error: 'Agendamento nao encontrado' })
+    if (!consultation) return reply.status(404).send({ error: 'Agendamento não encontrado' })
 
     const currentStatus = normalizeConsultationStatus(consultation.status)
     if (
       currentStatus === CONSULTATION_STATUS.IN_PROGRESS ||
       currentStatus === CONSULTATION_STATUS.FINISHED
     ) {
-      return reply.status(409).send({ error: 'Consultas iniciadas ou finalizadas nao podem alterar o agendamento' })
+      return reply.status(409).send({ error: 'Consultas iniciadas ou finalizadas não podem alterar o agendamento' })
     }
 
     let nextScheduledAt = consultation.scheduledAt
@@ -857,10 +857,10 @@ export async function updateAppointment(
         return reply.status(400).send({ error: 'Informe uma nova data e hora validas' })
       }
       if (!consultation.schedule) {
-        return reply.status(409).send({ error: 'A consulta nao possui uma agenda vinculada' })
+        return reply.status(409).send({ error: 'A consulta não possui uma agenda vinculada' })
       }
       const agenda = await findOwnedAgenda(consultation.schedule.id, userId)
-      if (!agenda) return reply.status(404).send({ error: 'Agenda nao encontrada' })
+      if (!agenda) return reply.status(404).send({ error: 'Agenda não encontrada' })
       await validateAgendaSlot(userId, agenda, requestedAt, consultation.id)
       nextScheduledAt = requestedAt
       nextStatus = CONSULTATION_STATUS.WAITING
@@ -868,7 +868,7 @@ export async function updateAppointment(
       nextStatus = CONSULTATION_STATUS.CANCELED
     } else {
       if (consultation.scheduledAt && consultation.scheduledAt.getTime() > Date.now() + 5 * 60_000) {
-        return reply.status(400).send({ error: 'A falta so pode ser registrada no horario da consulta ou depois' })
+        return reply.status(400).send({ error: 'A falta só pode ser registrada no horário da consulta ou depois' })
       }
       nextStatus = CONSULTATION_STATUS.NO_SHOW
     }
@@ -896,7 +896,7 @@ export async function updateAppointment(
     return reply.send(updated)
   } catch (error) {
     return reply.status(getErrorStatus(error, 400)).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel alterar o agendamento',
+      error: error instanceof Error ? error.message : 'Não foi possível alterar o agendamento',
     })
   }
 }

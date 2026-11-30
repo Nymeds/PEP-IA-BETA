@@ -43,16 +43,16 @@ function validateRegister(body: RegisterBody) {
   const suggestedName = normalizeText(body.suggestedName)
 
   if (!email || !email.includes('@')) {
-    throw new Error('Informe um e-mail valido')
+    throw new Error('Informe um e-mail válido')
   }
   if (password.length < 8) {
     throw new Error('A senha deve ter pelo menos 8 caracteres')
   }
   if (name.length < 2) {
-    throw new Error('Informe o nome completo do usuario')
+    throw new Error('Informe o nome completo do usuário')
   }
   if (suggestedName.length < 2) {
-    throw new Error('Informe o nome sugerido que sera usado nas sessoes')
+    throw new Error('Informe o nome sugerido que será usado nas sessões')
   }
 
   return { email, password, name, suggestedName }
@@ -69,7 +69,7 @@ export async function registerUser(
 
     const existing = await getPrisma().user.findUnique({ where: { email } })
     if (existing) {
-      return reply.status(409).send({ error: 'Ja existe um usuario com este e-mail' })
+      return reply.status(409).send({ error: 'Já existe um usuário com este e-mail' })
     }
 
     const passwordHash = await hashPassword(password)
@@ -115,7 +115,7 @@ export async function registerUser(
     return reply.status(201).send({ user })
   } catch (error) {
     return reply.status(400).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel cadastrar o usuario',
+      error: error instanceof Error ? error.message : 'Não foi possível cadastrar o usuário',
     })
   }
 }
@@ -137,7 +137,7 @@ export async function loginUser(
   })
 
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
-    return reply.status(401).send({ error: 'E-mail ou senha invalidos' })
+    return reply.status(401).send({ error: 'E-mail ou senha inválidos' })
   }
 
   try {
@@ -154,7 +154,7 @@ export async function loginUser(
 
 export async function getCurrentUser(req: FastifyRequest, reply: FastifyReply) {
   if (!req.authUser) {
-    return reply.status(401).send({ error: 'Sessao nao autenticada' })
+    return reply.status(401).send({ error: 'Sessão não autenticada' })
   }
 
   return reply.send({ user: req.authUser })

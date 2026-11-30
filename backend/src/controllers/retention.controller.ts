@@ -164,7 +164,7 @@ export async function updateRetentionPolicy(
     })
   } catch (error) {
     return reply.status(400).send({
-      error: error instanceof Error ? error.message : 'Nao foi possivel atualizar a retencao',
+      error: error instanceof Error ? error.message : 'Não foi possível atualizar a retenção',
     })
   }
 }

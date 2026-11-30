@@ -5,6 +5,7 @@ import { CalendarRange, ShieldCheck } from 'lucide-react'
 import { AgendasSettingsManager } from '@/components/settings/AgendasSettingsManager'
 import { RetentionSettingsCard } from '@/components/settings/RetentionSettingsCard'
 import { cn } from '@/components/shared/utils'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 type SettingsSection = 'agendas' | 'privacidade'
 
@@ -17,7 +18,7 @@ const sections = [
   },
   {
     id: 'privacidade' as const,
-    label: 'Privacidade e ciclo de vida',
+    label: 'Privacidade e retenção',
     description: 'Retenção e bloqueio legal',
     icon: ShieldCheck,
   },
@@ -28,9 +29,14 @@ export function SettingsWorkspace() {
 
   return (
     <>
-      <div className="mx-auto max-w-[1440px] px-4 pt-5 sm:px-6 sm:pt-6">
+      <div className="mx-auto max-w-[1440px] px-4 pt-6 lg:px-8 lg:pt-8">
+        <PageHeader
+          title="Configurações"
+          description="Agendas de atendimento, prontuário usado em cada uma e regras de privacidade dos registros."
+          className="mb-3"
+        />
         <nav
-          className="grid gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm sm:inline-grid sm:grid-cols-2"
+          className="flex gap-1 overflow-x-auto border-b border-slate-200"
           role="tablist"
           aria-label="Seções das configurações"
         >
@@ -47,20 +53,16 @@ export function SettingsWorkspace() {
                 aria-selected={selected}
                 aria-controls={`settings-panel-${section.id}`}
                 onClick={() => setActiveSection(section.id)}
+                title={section.description}
                 className={cn(
-                  'flex min-h-12 items-center gap-3 rounded-xl px-3.5 py-2 text-left transition-colors sm:min-w-64',
+                  '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors',
                   selected
-                    ? 'bg-primary-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
+                    ? 'border-primary-600 text-primary-700'
+                    : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-900'
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{section.label}</span>
-                  <span className={cn('block truncate text-[11px]', selected ? 'text-primary-100' : 'text-slate-400')}>
-                    {section.description}
-                  </span>
-                </span>
+                {section.label}
               </button>
             )
           })}

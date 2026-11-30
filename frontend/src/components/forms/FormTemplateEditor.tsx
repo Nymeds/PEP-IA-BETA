@@ -889,9 +889,9 @@ function FormInspector({
                 value={definition.defaultDocumentFormat}
                 onChange={(event) => onDefinitionChange({ ...definition, defaultDocumentFormat: event.target.value as ClinicalDocumentFormat })}
               >
-                <option value="SOAP">SOAP — Subjetivo, Objetivo, Avaliação e Plano</option>
-                <option value="DAP">DAP — Dados, Avaliação e Plano</option>
-                <option value="BIRP">BIRP — Comportamento, Intervenção, Resposta e Plano</option>
+                <option value="SOAP">SOAP (Subjetivo, Objetivo, Avaliação, Plano)</option>
+                <option value="DAP">DAP (Dados, Avaliação, Plano)</option>
+                <option value="BIRP">BIRP (Comportamento, Intervenção, Resposta, Plano)</option>
               </select>
             </label>
           </fieldset>
@@ -1830,7 +1830,7 @@ export function FormTemplateEditor() {
         <main className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label="Editor visual do formulário">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-3 py-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Canvas — {tab.label}</h2>
+              <h2 className="text-sm font-semibold text-slate-900">Canvas: {tab.label}</h2>
               <p className="text-[11px] text-slate-500">Arraste pelo topo do campo. O canvas mantém 16 px de distância e bloqueia sobreposições.</p>
             </div>
             <div className="flex items-center gap-1">
