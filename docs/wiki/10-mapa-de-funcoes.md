@@ -12,34 +12,34 @@
 
 | Quero… | Função | Onde |
 |--------|--------|------|
-| **A IA interpreta a fala e preenche o formulário** | `reinterpretDynamicConsultation` → `runDynamicInterpretation` → `extractDynamicFormDelta` → `applyAiOutput` | DCC [:1953](../../backend/src/controllers/dynamic-consultations.controller.ts#L1953) · DCC [:1767](../../backend/src/controllers/dynamic-consultations.controller.ts#L1767) · DAI [:992](../../backend/src/services/dynamic-clinical-ai.service.ts#L992) · DCC [:1613](../../backend/src/controllers/dynamic-consultations.controller.ts#L1613) |
-| Onde a IA "pensa" (prompt + schema) | `extractDynamicFormDelta` / `DYNAMIC_AI_INSTRUCTIONS` | DAI [:992](../../backend/src/services/dynamic-clinical-ai.service.ts#L992) · [:214](../../backend/src/services/dynamic-clinical-ai.service.ts#L214) |
-| Onde o valor é gravado no campo | `applyAiOutput` | DCC [:1613](../../backend/src/controllers/dynamic-consultations.controller.ts#L1613) |
+| **A IA interpreta a fala e preenche o formulário** | `reinterpretDynamicConsultation` → `runDynamicInterpretation` → `extractDynamicFormDelta` → `applyAiOutput` | DCC [:1958](../../backend/src/controllers/dynamic-consultations.controller.ts#L1958) · DCC [:1771](../../backend/src/controllers/dynamic-consultations.controller.ts#L1771) · DAI [:1276](../../backend/src/services/dynamic-clinical-ai.service.ts#L1276) · DCC [:1614](../../backend/src/controllers/dynamic-consultations.controller.ts#L1614) |
+| Onde a IA "pensa" (prompt + schema) | `extractDynamicFormDelta` / `DYNAMIC_AI_INSTRUCTIONS` | DAI [:1276](../../backend/src/services/dynamic-clinical-ai.service.ts#L1276) · [:264](../../backend/src/services/dynamic-clinical-ai.service.ts#L264) |
+| Onde o valor é gravado no campo | `applyAiOutput` | DCC [:1614](../../backend/src/controllers/dynamic-consultations.controller.ts#L1614) |
 | Chamar a OpenAI (baixo nível) | `createStructuredResponse` | [openai-responses.service.ts:51](../../backend/src/services/openai-responses.service.ts#L51) |
-| Gerar a evolução SOAP/DAP/BIRP | `generateDynamicDocument` → `generateDynamicClinicalDocument` | DCC [:2030](../../backend/src/controllers/dynamic-consultations.controller.ts#L2030) · DAI [:1417](../../backend/src/services/dynamic-clinical-ai.service.ts#L1417) |
+| Gerar a evolução SOAP/DAP/BIRP | `generateDynamicDocument` → `generateDynamicClinicalDocument` | DCC [:2036](../../backend/src/controllers/dynamic-consultations.controller.ts#L2036) · DAI [:1877](../../backend/src/services/dynamic-clinical-ai.service.ts#L1877) |
 | Reconciliar/remover valores de IA obsoletos | `staleAiValuesAfterFullReconciliation` | [dynamic-ai-reconciliation.service.ts:19](../../backend/src/services/dynamic-ai-reconciliation.service.ts#L19) |
-| Tópicos da conversa | `suggestDynamicConversationTopics` | DAI [:1235](../../backend/src/services/dynamic-clinical-ai.service.ts#L1235) |
+| Tópicos da conversa | `suggestDynamicConversationTopics` | DAI [:1603](../../backend/src/services/dynamic-clinical-ai.service.ts#L1603) |
 | Resumo longitudinal do paciente | `summarizeDynamicLongitudinalRecord` | [dynamic-longitudinal-summary.service.ts:38](../../backend/src/services/dynamic-longitudinal-summary.service.ts#L38) |
-| Ajustar o cursor/lease da IA | `runDynamicInterpretation` (usa `ConsultationAiState`) | DCC [:1767](../../backend/src/controllers/dynamic-consultations.controller.ts#L1767) |
+| Ajustar o cursor/lease da IA | `runDynamicInterpretation` (usa `ConsultationAiState`) | DCC [:1771](../../backend/src/controllers/dynamic-consultations.controller.ts#L1771) |
 
 ## Validação e barreiras (por que algo entra ou é barrado)
 
 | Quero… | Função | Onde |
 |--------|--------|------|
-| Validar o valor contra o tipo do campo | `validateDynamicFieldValue` | DAI [:448](../../backend/src/services/dynamic-clinical-ai.service.ts#L448) |
-| Validar citação literal | `validateDynamicEvidence` | DAI [:479](../../backend/src/services/dynamic-clinical-ai.service.ts#L479) |
-| Checar suporte lexical (anti-alucinação) | `evidenceSupportsValue` | DAI [:563](../../backend/src/services/dynamic-clinical-ai.service.ts#L563) |
-| Ver se a operação bate com a política do campo | `dynamicOperationMatchesPolicy` | DAI [:982](../../backend/src/services/dynamic-clinical-ai.service.ts#L982) |
-| Classificar fala não nuclear (review-only) | `validateDynamicReviewOnlyAssessments` | DAI [:838](../../backend/src/services/dynamic-clinical-ai.service.ts#L838) |
-| Validar alerta de risco | `validateDynamicRiskAlertCandidate` | DAI [:943](../../backend/src/services/dynamic-clinical-ai.service.ts#L943) |
+| Validar o valor contra o tipo do campo | `validateDynamicFieldValue` | DAI [:534](../../backend/src/services/dynamic-clinical-ai.service.ts#L534) |
+| Validar citação literal | `validateDynamicEvidence` | DAI [:595](../../backend/src/services/dynamic-clinical-ai.service.ts#L595) |
+| Checar suporte lexical (anti-alucinação) | `evidenceSupportsValue` | DAI [:673](../../backend/src/services/dynamic-clinical-ai.service.ts#L673) |
+| Ver se a operação bate com a política do campo | `dynamicOperationMatchesPolicy` | DAI [:1092](../../backend/src/services/dynamic-clinical-ai.service.ts#L1092) |
+| Classificar fala não nuclear (review-only) | `validateDynamicReviewOnlyAssessments` | DAI [:948](../../backend/src/services/dynamic-clinical-ai.service.ts#L948) |
+| Validar alerta de risco | `validateDynamicRiskAlertCandidate` | DAI [:1053](../../backend/src/services/dynamic-clinical-ai.service.ts#L1053) |
 
 ## Autorização de voz / participantes / consentimento
 
 | Quero… | Função | Onde |
 |--------|--------|------|
-| Saber se a voz pode **preencher** o campo | `canUseSegmentForAutomaticFormFill` | DAI [:631](../../backend/src/services/dynamic-clinical-ai.service.ts#L631) |
-| Saber se a voz pode **sugerir com revisão** | `canUseSegmentForMandatoryReviewSuggestion` | DAI [:646](../../backend/src/services/dynamic-clinical-ai.service.ts#L646) |
-| Saber se a voz pode entrar na **evolução** | `canUseSegmentForFinalDocumentDraft` | DAI [:663](../../backend/src/services/dynamic-clinical-ai.service.ts#L663) |
+| Saber se a voz pode **preencher** o campo | `canUseSegmentForAutomaticFormFill` | DAI [:741](../../backend/src/services/dynamic-clinical-ai.service.ts#L741) |
+| Saber se a voz pode **sugerir com revisão** | `canUseSegmentForMandatoryReviewSuggestion` | DAI [:756](../../backend/src/services/dynamic-clinical-ai.service.ts#L756) |
+| Saber se a voz pode entrar na **evolução** | `canUseSegmentForFinalDocumentDraft` | DAI [:773](../../backend/src/services/dynamic-clinical-ai.service.ts#L773) |
 | Cadastrar/editar participante e voz | `upsertDynamicParticipant` | DCC [:1120](../../backend/src/controllers/dynamic-consultations.controller.ts#L1120) |
 | Registrar consentimento | `recordDynamicConsent` | DCC [:1259](../../backend/src/controllers/dynamic-consultations.controller.ts#L1259) |
 | Bloquear gravação sem consentimento | `assertDynamicRecordingConsent` | DCC [:1371](../../backend/src/controllers/dynamic-consultations.controller.ts#L1371) |
@@ -54,10 +54,10 @@
 | Montar o estado do runtime | `getDynamicRuntime` / `runtimePayload` | DCC [:636](../../backend/src/controllers/dynamic-consultations.controller.ts#L636) · [:499](../../backend/src/controllers/dynamic-consultations.controller.ts#L499) |
 | Salvar edição manual | `updateDynamicFields` / `applyManualChanges` | DCC [:785](../../backend/src/controllers/dynamic-consultations.controller.ts#L785) · [:676](../../backend/src/controllers/dynamic-consultations.controller.ts#L676) |
 | Trocar a versão do formulário | `changeDynamicFormVersion` | DCC [:840](../../backend/src/controllers/dynamic-consultations.controller.ts#L840) |
-| Confirmar/finalizar/adendar evolução | `confirmDynamicDocument` | DCC [:2263](../../backend/src/controllers/dynamic-consultations.controller.ts#L2263) |
-| Resolver item de quarentena | `resolveDynamicQuarantine` | DCC [:2443](../../backend/src/controllers/dynamic-consultations.controller.ts#L2443) |
-| Corrigir a transcrição (nova versão) | `createDynamicTranscriptVersion` | DCC [:2559](../../backend/src/controllers/dynamic-consultations.controller.ts#L2559) |
-| Exportar um documento | `exportDynamicDocument` | DCC [:2727](../../backend/src/controllers/dynamic-consultations.controller.ts#L2727) |
+| Confirmar/finalizar/adendar evolução | `confirmDynamicDocument` | DCC [:2276](../../backend/src/controllers/dynamic-consultations.controller.ts#L2276) |
+| Resolver item de quarentena | `resolveDynamicQuarantine` | DCC [:2456](../../backend/src/controllers/dynamic-consultations.controller.ts#L2456) |
+| Corrigir a transcrição (nova versão) | `createDynamicTranscriptVersion` | DCC [:2572](../../backend/src/controllers/dynamic-consultations.controller.ts#L2572) |
+| Exportar um documento | `exportDynamicDocument` | DCC [:2740](../../backend/src/controllers/dynamic-consultations.controller.ts#L2740) |
 | Validar/derivar a definição do formulário | `parseFormDefinition` / `buildRuntimeManifest` | CF [:667](../../backend/src/services/clinical-forms.service.ts#L667) · [:712](../../backend/src/services/clinical-forms.service.ts#L712) |
 | Publicar um template (versão imutável) | `publishOwnedFormTemplate` | FTS [:438](../../backend/src/services/form-templates.service.ts#L438) |
 | Pinar versão ao agendar | `resolvePublishedVersionForSchedule` | FTS [:601](../../backend/src/services/form-templates.service.ts#L601) |

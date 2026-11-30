@@ -32,17 +32,17 @@ evidência literal. Tudo em português do Brasil.
 > Página completa: [Mapa de funções](10-mapa-de-funcoes.md).
 
 - **A função que interpreta a fala e preenche o formulário?**
-  Gatilho HTTP `reinterpretDynamicConsultation` ([dynamic-consultations.controller.ts:1953](../../backend/src/controllers/dynamic-consultations.controller.ts#L1953))
-  → orquestrador `runDynamicInterpretation` ([:1767](../../backend/src/controllers/dynamic-consultations.controller.ts#L1767))
-  → extração pela IA `extractDynamicFormDelta` ([dynamic-clinical-ai.service.ts:992](../../backend/src/services/dynamic-clinical-ai.service.ts#L992))
-  → gravação nos campos `applyAiOutput` ([:1613](../../backend/src/controllers/dynamic-consultations.controller.ts#L1613)).
+  Gatilho HTTP `reinterpretDynamicConsultation` ([dynamic-consultations.controller.ts:1953](../../backend/src/controllers/dynamic-consultations.controller.ts#L1958))
+  → orquestrador `runDynamicInterpretation` ([:1771](../../backend/src/controllers/dynamic-consultations.controller.ts#L1771))
+  → extração pela IA `extractDynamicFormDelta` ([dynamic-clinical-ai.service.ts:1276](../../backend/src/services/dynamic-clinical-ai.service.ts#L1276))
+  → gravação nos campos `applyAiOutput` ([:1614](../../backend/src/controllers/dynamic-consultations.controller.ts#L1614)).
 
 - **Quem decide se uma voz pode preencher o campo?**
-  `canUseSegmentForAutomaticFormFill` ([dynamic-clinical-ai.service.ts:631](../../backend/src/services/dynamic-clinical-ai.service.ts#L631)).
+  `canUseSegmentForAutomaticFormFill` ([dynamic-clinical-ai.service.ts:741](../../backend/src/services/dynamic-clinical-ai.service.ts#L741)).
 
 - **Onde a IA gera a evolução SOAP/DAP/BIRP?**
-  `generateDynamicClinicalDocument` ([dynamic-clinical-ai.service.ts:1417](../../backend/src/services/dynamic-clinical-ai.service.ts#L1417)),
-  disparada por `generateDynamicDocument` ([dynamic-consultations.controller.ts:2030](../../backend/src/controllers/dynamic-consultations.controller.ts#L2030)).
+  `generateDynamicClinicalDocument` ([dynamic-clinical-ai.service.ts:1877](../../backend/src/services/dynamic-clinical-ai.service.ts#L1877)),
+  disparada por `generateDynamicDocument` ([dynamic-consultations.controller.ts:2030](../../backend/src/controllers/dynamic-consultations.controller.ts#L2036)).
 
 - **Onde os endpoints são registrados?**
   [backend/src/app.ts:108](../../backend/src/app.ts#L108) + arquivos em [backend/src/routes/](../../backend/src/routes/).

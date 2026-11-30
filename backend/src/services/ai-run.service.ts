@@ -12,6 +12,7 @@ export type AiRunOperation =
   | 'extracao_revisao_final'
   | 'topicos_conversa'
   | 'evolucao_clinica'
+  | 'verificacao_semantica'
   | 'resumo_longitudinal'
   | 'papeis_voz'
   | 'diarizacao_texto'

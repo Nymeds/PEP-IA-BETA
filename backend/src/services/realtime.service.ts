@@ -1,4 +1,5 @@
 import { createHash } from 'crypto'
+import { buildTranscriptionPrompt } from './ai/transcription-vocabulary'
 
 interface OpenAIRealtimeSecretPayload {
   value?: string
@@ -47,6 +48,11 @@ export async function createRealtimeClientSecret(userId: string): Promise<Realti
               model: transcriptionModel,
               language: 'pt',
               delay: 'medium',
+              // Vocabulario clinico (medicamentos e termos) reduz erros de grafia.
+              // Pode ser desligado com OPENAI_REALTIME_TRANSCRIPTION_PROMPT=desligado.
+              ...(process.env.OPENAI_REALTIME_TRANSCRIPTION_PROMPT === 'desligado'
+                ? {}
+                : { prompt: buildTranscriptionPrompt() }),
             },
           },
         },

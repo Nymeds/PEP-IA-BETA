@@ -43,6 +43,9 @@ function update(fieldId: string, value: unknown, quote: string): DynamicFieldUpd
     uncertainty: null,
     relevanceReason: null,
     aiMode: 'sugerir_revisao',
+    assertion: 'afirmado',
+    verification: null,
+    reviewReason: null,
     evidence: [{
       segmentId: 'caso-teste-2',
       sequence: 2,
@@ -70,9 +73,11 @@ function documentWith(content: string, quote: string): GeneratedDocumentResult {
       content,
       evidenceSegmentIds: ['caso-teste-2'],
       evidence: quote ? [update('x', '', quote).evidence[0]] : [],
+      sentences: quote ? [{ text: content, kind: 'fato', evidence: [update('x', '', quote).evidence[0]] }] : [],
     }],
     warnings: [],
     requiresProfessionalReview: true,
+    quality: { sentences: 1, citedSentences: quote ? 1 : 0, removedSentences: 0 },
     usage,
   }
 }
@@ -134,7 +139,14 @@ test('caso correto passa com campo, valor, evidencia literal e evolucao sustenta
   assert.deepEqual(score.failures, [])
   assert.equal(score.passed, true)
   assert.deepEqual(score.fields.falsePositives, [])
-  assert.deepEqual(score.document, { sections: 1, supportedSections: 1, facts: 1, factHits: 1 })
+  assert.deepEqual(score.document, {
+    sections: 1,
+    supportedSections: 1,
+    facts: 1,
+    factHits: 1,
+    sentences: 1,
+    citedSentences: 1,
+  })
 })
 
 test('aponta quarentena indevida, campo proibido, citacao inventada, risco indevido e fato proibido', () => {
@@ -170,4 +182,29 @@ test('aponta quarentena indevida, campo proibido, citacao inventada, risco indev
   assert.equal(summary.hallucinationsThrough, 3)
   assert.equal(summary.riskFalseAlarms, 1)
   assert.equal(summary.riskRecall, null)
+})
+
+test('mede assercao esperada e termo proibido no valor', () => {
+  const testCase: EvalCase = {
+    ...baseCase,
+    falas: [
+      { falante: 'P', texto: 'Teve febre?' },
+      { falante: 'C', texto: 'Nao, nego febre. So a dor de cabeca.' },
+    ],
+    esperado: {
+      campos: [{ campo: 'rotina-funcionamento', contem: ['nega'], assercao: 'negado', naoContem: ['38'] }],
+    },
+  }
+  const segments = caseToSegments(testCase)
+  const wrong = update('rotina-funcionamento', 'Febre 38', 'nego febre')
+  const score = scoreExtraction({ suite: 'teste', testCase, segments, extraction: extraction({ updates: [wrong] }) })
+  assert.equal(score.passed, false)
+  assert.equal(score.fields.assertionChecks, 1)
+  assert.equal(score.fields.assertionHits, 0)
+  assert.deepEqual(score.hallucinations.forbiddenValueTerms, ['rotina-funcionamento: 38'])
+
+  const right = { ...update('rotina-funcionamento', 'Nega febre.', 'nego febre'), assertion: 'negado' as const }
+  const ok = scoreExtraction({ suite: 'teste', testCase, segments, extraction: extraction({ updates: [right] }) })
+  assert.deepEqual(ok.failures, [])
+  assert.equal(summarizeScores([ok]).assertionAccuracy, 1)
 })

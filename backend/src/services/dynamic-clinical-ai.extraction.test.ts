@@ -72,21 +72,38 @@ const motherSegment = {
 }
 
 const quote = 'deixou de sair com os amigos nas ultimas duas semanas'
-const evidence = [{
-  segmentId: motherSegment.id,
-  sequence: motherSegment.sequence,
-  quote,
-  speakerDisplayName: 'Mae do paciente',
-  startMs: 1000,
-  endMs: 5000,
-}]
+// O modelo recebe referencias curtas (S1, S2...) em vez dos ids internos.
+const evidence = [{ segmentRef: 'S1', quote }]
 
-function mockAiResponse(data: unknown) {
-  return mock.method(structuredResponses, 'create', async () => ({
-    data,
-    responseId: 'resp-teste',
-    usage: { model: 'teste', inputTokens: 0, outputTokens: 0, totalTokens: 0, cachedTokens: 0 },
-  }))
+const usage = { model: 'teste', inputTokens: 0, outputTokens: 0, totalTokens: 0, cachedTokens: 0 }
+
+/**
+ * Simula a IA. `verifier` responde a segunda leitura (verificador semantico);
+ * sem ele, todo item e considerado sustentado.
+ */
+function mockAiResponse(
+  data: unknown,
+  verifier?: (input: { items: Array<{ itemRef: string; valueJson: string }> }) => unknown
+) {
+  return mock.method(structuredResponses, 'create', async (options: { schemaName: string; input: unknown }) => {
+    if (options.schemaName === 'semantic_verification') {
+      const input = options.input as { items: Array<{ itemRef: string; valueJson: string; assertion: string }> }
+      return {
+        data: verifier ? verifier(input) : {
+          verdicts: input.items.map((item) => ({
+            itemRef: item.itemRef,
+            verdict: 'sustentado',
+            assertion: item.assertion,
+            problem: null,
+            repairedValueJson: null,
+          })),
+        },
+        responseId: 'resp-verificador',
+        usage,
+      }
+    }
+    return { data, responseId: 'resp-teste', usage }
+  })
 }
 
 const motherUpdate = {
@@ -94,6 +111,7 @@ const motherUpdate = {
   documentKind: 'compartilhavel',
   valueJson: JSON.stringify('Segundo a mae do paciente, ele deixou de sair com os amigos nas ultimas duas semanas.'),
   operation: 'sugerir_revisao',
+  assertion: 'afirmado',
   confidence: 'medium',
   uncertainty: null,
   relevanceReason: 'Mudanca de funcionamento social do paciente relatada pela mae.',
@@ -117,7 +135,7 @@ test('fala de responsavel classificada sobre o paciente vira somente sugestao re
     quarantine: [],
     riskAlerts: [],
     reviewOnlyAssessments: [{
-      segmentId: motherSegment.id,
+      segmentRef: 'S1',
       clinicalRelevance: 'sobre_paciente',
       riskRelevance: 'sem_risco_identificado',
       relevanceReason: 'Relato sobre o comportamento do paciente.',
@@ -153,7 +171,7 @@ test('classificacao de fala propria do responsavel bloqueia a sugestao', async (
     quarantine: [],
     riskAlerts: [],
     reviewOnlyAssessments: [{
-      segmentId: motherSegment.id,
+      segmentRef: 'S1',
       clinicalRelevance: 'fala_propria_ou_sobre_terceiro',
       riskRelevance: 'sem_risco_identificado',
       relevanceReason: 'A mae fala de si mesma.',
@@ -179,7 +197,7 @@ test('alerta de risco de fala nao nuclear exige classificacao de risco e atribui
     quarantine: [],
     riskAlerts: [riskAlert],
     reviewOnlyAssessments: [{
-      segmentId: motherSegment.id,
+      segmentRef: 'S1',
       clinicalRelevance: 'sobre_paciente',
       riskRelevance: 'sem_risco_identificado',
       relevanceReason: 'Relato sobre o comportamento do paciente.',
@@ -195,7 +213,7 @@ test('alerta de risco de fala nao nuclear exige classificacao de risco e atribui
     quarantine: [],
     riskAlerts: [riskAlert],
     reviewOnlyAssessments: [{
-      segmentId: motherSegment.id,
+      segmentRef: 'S1',
       clinicalRelevance: 'sobre_paciente',
       riskRelevance: 'risco_do_paciente',
       relevanceReason: 'Isolamento do paciente relatado pela mae.',
@@ -223,7 +241,7 @@ test('cada extracao registra a execucao e o resultado sem texto clinico', async 
   assert.equal(recordedRuns.length, 1)
   const run = recordedRuns[0] as Record<string, unknown>
   assert.equal(run.operation, 'extracao_revisao_final')
-  assert.equal(run.promptVersion, 'extracao-dinamica-v2')
+  assert.equal(run.promptVersion, 'extracao-dinamica-v3')
   assert.equal(run.status, 'ok')
   assert.equal(run.ownerId, 'profissional-1')
   assert.ok(!JSON.stringify(run).includes('amigos'), 'o registro nao pode conter a fala')

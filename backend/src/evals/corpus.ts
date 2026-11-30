@@ -56,6 +56,10 @@ export const evalCaseSchema = z.object({
     campos: z.array(z.object({
       campo: z.string().min(1),
       contem: z.array(termSchema).optional(),
+      /** Termos que o valor NAO pode conter (ex.: "febre" sem "nega"). */
+      naoContem: z.array(z.string().min(1)).optional(),
+      /** Assercao esperada do valor: afirmado, negado ou hipotetico. */
+      assercao: z.enum(['afirmado', 'negado', 'hipotetico']).optional(),
       revisao: reviewStatusSchema.optional(),
     }).strict()).optional(),
     camposAceitos: z.array(z.string().min(1)).optional(),

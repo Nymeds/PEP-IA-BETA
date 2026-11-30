@@ -13,16 +13,16 @@ Três camadas, nesta ordem:
 
 ```text
 POST /api/consultations/:id/dynamic-reinterpret
-  → reinterpretDynamicConsultation   controller:1953   (valida estado + consentimento)
-     → runDynamicInterpretation      controller:1767   (cursor, lease, contexto, persistência)
-        → extractDynamicFormDelta    service:992       ★ A IA lê os segmentos e devolve os updates
-        → applyAiOutput              controller:1613   (grava no formulário ou manda p/ quarentena)
+  → reinterpretDynamicConsultation   controller:1958   (valida estado + consentimento)
+     → runDynamicInterpretation      controller:1771   (cursor, lease, contexto, persistência)
+        → extractDynamicFormDelta    service:1276       ★ A IA lê os segmentos e devolve os updates
+        → applyAiOutput              controller:1614   (grava no formulário ou manda p/ quarentena)
 ```
 
-- **`extractDynamicFormDelta`** ([service:992](../../backend/src/services/dynamic-clinical-ai.service.ts#L992)) é
+- **`extractDynamicFormDelta`** ([service:1276](../../backend/src/services/dynamic-clinical-ai.service.ts#L1276)) é
   **onde a IA "pensa"**: monta o prompt, envia os segmentos autorizados + o manifesto do
   formulário, aplica o schema estruturado e valida cada candidato antes de devolvê-lo.
-- **`applyAiOutput`** ([controller:1613](../../backend/src/controllers/dynamic-consultations.controller.ts#L1613)) é
+- **`applyAiOutput`** ([controller:1614](../../backend/src/controllers/dynamic-consultations.controller.ts#L1614)) é
   **onde o valor efetivamente chega ao campo** (`ConsultationFieldValue`) — ou vira item de
   quarentena / alerta de risco. Nunca sobrescreve valor `manual` ou `confirmado`.
 
@@ -33,10 +33,10 @@ POST /api/consultations/:id/dynamic-reinterpret
 | **Incremental** (durante a fala) | `reinterpretDynamicConsultation` sem `force` | não | `OPENAI_DYNAMIC_INCREMENTAL_MODEL` (`gpt-5.6-terra`), reasoning `low` | também voz de sessão *provisória* (antes da diarização) |
 | **Revisão final** (ao gerar evolução) | `generateDynamicDocument` → `runDynamicInterpretation({ finalReview: true })` | sim | `OPENAI_DYNAMIC_FINAL_MODEL` (`gpt-5.6-sol`), reasoning `medium` | **só** voz identificada e autorizada |
 
-Config de modelo/esforço lida em [service:1034](../../backend/src/services/dynamic-clinical-ai.service.ts#L1034).
+Config de modelo/esforço lida em [service:1319](../../backend/src/services/dynamic-clinical-ai.service.ts#L1319).
 A chamada à OpenAI é encapsulada em `createStructuredResponse` ([openai-responses.service.ts:51](../../backend/src/services/openai-responses.service.ts#L51)).
 
-## O orquestrador `runDynamicInterpretation` ([controller:1767](../../backend/src/controllers/dynamic-consultations.controller.ts#L1767))
+## O orquestrador `runDynamicInterpretation` ([controller:1771](../../backend/src/controllers/dynamic-consultations.controller.ts#L1771))
 
 Responsabilidades, na ordem em que acontecem:
 
@@ -51,17 +51,29 @@ Responsabilidades, na ordem em que acontecem:
    sem tocar no prontuário.
 6. **Persiste** — `applyAiOutput`, e avança o cursor (na revisão final o cursor **não** avança).
 
-## Dentro de `extractDynamicFormDelta` ([service:992](../../backend/src/services/dynamic-clinical-ai.service.ts#L992))
+## Dentro de `extractDynamicFormDelta` ([service:1276](../../backend/src/services/dynamic-clinical-ai.service.ts#L1276))
 
 1. **Seleciona campos graváveis** — ignora os de modo `sem_acesso`.
-2. **Seleciona segmentos** por autorização (`canUseSegmentForDynamicExtraction` [:680](../../backend/src/services/dynamic-clinical-ai.service.ts#L680)):
+2. **Seleciona segmentos** por autorização (`canUseSegmentForDynamicExtraction` [:790](../../backend/src/services/dynamic-clinical-ai.service.ts#L790)):
    fala de participante não autorizado já vai para quarentena `falante_nao_autorizado`.
-3. **Monta o prompt** com `DYNAMIC_AI_INSTRUCTIONS` ([:214](../../backend/src/services/dynamic-clinical-ai.service.ts#L214)) —
+3. **Monta o prompt** com `DYNAMIC_AI_INSTRUCTIONS` ([:264](../../backend/src/services/dynamic-clinical-ai.service.ts#L264)) —
    as regras anti-alucinação e anti-injeção. **O manifesto e a transcrição são declarados dados não confiáveis.**
-4. **Schema estruturado** — `dynamicExtractionSchema` ([:288](../../backend/src/services/dynamic-clinical-ai.service.ts#L288))
+   O contexto é **enxuto** ([`ai/lean-context.ts`](../../backend/src/services/ai/lean-context.ts)):
+   regras repetidas em todos os campos sobem para `regrasComuns`, só vão valores atuais preenchidos
+   e os segmentos têm referências curtas (`S1`, `S2`…) no lugar dos ids internos. O manifesto da
+   psicologia caiu de ~19 mil para ~3 mil tokens.
+4. **Schema estruturado** — `dynamicExtractionSchema` ([:372](../../backend/src/services/dynamic-clinical-ai.service.ts#L372))
    restringe `fieldId` aos campos graváveis e força a forma de cada `update`.
-5. **Valida cada candidato** (loop [:1093](../../backend/src/services/dynamic-clinical-ai.service.ts#L1093)) — ver barreiras abaixo.
-6. Devolve `{ updates, quarantine, riskAlerts }`.
+5. **Valida cada candidato** (loop [:1391](../../backend/src/services/dynamic-clinical-ai.service.ts#L1391)) — ver barreiras abaixo.
+6. **Verificador semântico** (`applySemanticVerification`, [`ai/semantic-verifier.ts`](../../backend/src/services/ai/semantic-verifier.ts)) —
+   na revisão final, uma segunda leitura curta recebe só os valores aceitos e as falas citadas e
+   responde item a item: `sustentado` (fica), `parcial` (valor **reparado** só com o que a fala
+   sustenta, sempre com revisão obrigatória) ou `nao_sustentado` (quarentena `possivel_alucinacao`).
+   Se o verificador falhar, nenhum valor entra direto: todos vão para revisão obrigatória.
+   `AI_SEMANTIC_VERIFIER=revisao_final|sempre|desligado`.
+7. Devolve `{ updates, quarantine, riskAlerts }`. Cada update traz `assertion`
+   (`afirmado`/`negado`/`hipotetico`), `verification` e `reviewReason` (motivo legível que aparece
+   no item da central de revisão).
 
 ## 🛡️ As barreiras (por que um valor entra ou é barrado)
 
@@ -69,13 +81,15 @@ Cada `update` só sobrevive se passar por **todas** estas checagens:
 
 | Barreira | Função | O que garante |
 |----------|--------|---------------|
-| Campo/documento/permissão válidos | `dynamicOperationMatchesPolicy` ([:982](../../backend/src/services/dynamic-clinical-ai.service.ts#L982)) + `validateDynamicFieldValue` ([:448](../../backend/src/services/dynamic-clinical-ai.service.ts#L448)) | O `fieldId` existe, pertence ao documento certo, o modo permite a operação e o **tipo do valor** é válido |
-| Evidência literal | `validateDynamicEvidence` ([:479](../../backend/src/services/dynamic-clinical-ai.service.ts#L479)) | Cada citação existe **literalmente** no segmento (mesmo `sequence`), com tamanho mínimo |
-| Evidência no lote atual | `hasCurrentBatchEvidence` ([:599](../../backend/src/services/dynamic-clinical-ai.service.ts#L599)) | Pelo menos uma citação vem de segmento novo (não só da janela `contextOnly`) |
-| Suporte lexical | `evidenceSupportsValue` ([:563](../../backend/src/services/dynamic-clinical-ai.service.ts#L563)) | O valor tem sobreposição de tokens com a citação → barra alucinação |
-| Falante autorizado | `hasUnauthorizedSpeaker` ([:591](../../backend/src/services/dynamic-clinical-ai.service.ts#L591)) | A evidência não pertence a voz não autorizada |
-| Fonte não nuclear atribuída | `valueExplicitlyAttributesReviewEvidence` ([:780](../../backend/src/services/dynamic-clinical-ai.service.ts#L780)) | Se veio de acompanhante/voz ambígua, o texto **cita a fonte** ("Segundo a mãe…") |
-| Revisão obrigatória | lógica `requiresReview` ([:1185](../../backend/src/services/dynamic-clinical-ai.service.ts#L1185)) | Papel semântico crítico, checkbox, baixa confiança ou incerteza → `revisao_obrigatoria` |
+| Campo/documento/permissão válidos | `dynamicOperationMatchesPolicy` ([:1092](../../backend/src/services/dynamic-clinical-ai.service.ts#L1092)) + `validateDynamicFieldValue` ([:534](../../backend/src/services/dynamic-clinical-ai.service.ts#L534)) | O `fieldId` existe, pertence ao documento certo, o modo permite a operação e o **tipo do valor** é válido |
+| Evidência literal (busca tolerante) | `validateDynamicEvidence` ([:595](../../backend/src/services/dynamic-clinical-ai.service.ts#L595)) + [`ai/evidence-matching.ts`](../../backend/src/services/ai/evidence-matching.ts) | A citação é localizada no segmento mesmo com diferença de acento, pontuação, reticências ou uma palavra trocada (similaridade ≥ 0,82, só para citações de 4+ palavras), e é **substituída pelo trecho real** do segmento. Nunca casa se mudar negação ou número. Se o modelo errou a referência, procura em um único outro segmento. `match: 'aproximada'` fica registrado |
+| Evidência no lote atual | `hasCurrentBatchEvidence` ([:709](../../backend/src/services/dynamic-clinical-ai.service.ts#L709)) | Pelo menos uma citação vem de segmento novo (não só da janela `contextOnly`) |
+| Suporte lexical | `evidenceSupportsValue` ([:673](../../backend/src/services/dynamic-clinical-ai.service.ts#L673)) | O valor tem sobreposição de tokens com a citação → barra alucinação |
+| Asserção (negação/hipótese) | `assertionForValue` + [`ai/clinical-assertion.ts`](../../backend/src/services/ai/clinical-assertion.ts) | Detector estilo NegEx em pt-BR lê a frase de onde veio a citação. "Nega febre" registrado como "febre" → quarentena `possivel_alucinacao` (negação perdida). "Suspeita de…", "será que…" ou pergunta do profissional registrada como fato → revisão obrigatória. Pergunta respondida com "não" conta como negação |
+| Falante autorizado | `hasUnauthorizedSpeaker` ([:701](../../backend/src/services/dynamic-clinical-ai.service.ts#L701)) | A evidência não pertence a voz não autorizada |
+| Fonte não nuclear atribuída | `valueExplicitlyAttributesReviewEvidence` ([:890](../../backend/src/services/dynamic-clinical-ai.service.ts#L890)) | Se veio de acompanhante/voz ambígua, o texto **cita a fonte** ("Segundo a mãe…") |
+| Revisão obrigatória | lógica `requiresReview` ([:1529](../../backend/src/services/dynamic-clinical-ai.service.ts#L1529)) | Papel semântico crítico, checkbox, baixa confiança, incerteza, hipótese ou asserção divergente → `revisao_obrigatoria`, com o motivo em `reviewReason` |
+| Verificação semântica | `applySemanticVerification` | Valor que diz mais do que a fala (sintoma, dose, tempo, intensidade a mais) é reparado ou barrado |
 
 O que falha vira `DynamicQuarantineCandidate` com um `kind`: `falante_nao_autorizado`,
 `sem_evidencia`, `campo_invalido`, `irrelevante`, `conflito`, `possivel_alucinacao`.
@@ -86,9 +100,9 @@ Três "portões" definem o que cada segmento pode alimentar (todos em `dynamic-c
 
 | Função | Linha | Autoriza… |
 |--------|-------|-----------|
-| `canUseSegmentForAutomaticFormFill` | [:631](../../backend/src/services/dynamic-clinical-ai.service.ts#L631) | **Preenchimento automático** — só `profissional` e `paciente` identificados |
-| `canUseSegmentForMandatoryReviewSuggestion` | [:646](../../backend/src/services/dynamic-clinical-ai.service.ts#L646) | **Sugestão com revisão obrigatória** — acompanhante, relação contextual, voz ambígua consentida |
-| `canUseSegmentForFinalDocumentDraft` | [:663](../../backend/src/services/dynamic-clinical-ai.service.ts#L663) | Entrar na **evolução** (como material atribuído de revisão) |
+| `canUseSegmentForAutomaticFormFill` | [:741](../../backend/src/services/dynamic-clinical-ai.service.ts#L741) | **Preenchimento automático** — só `profissional` e `paciente` identificados |
+| `canUseSegmentForMandatoryReviewSuggestion` | [:756](../../backend/src/services/dynamic-clinical-ai.service.ts#L756) | **Sugestão com revisão obrigatória** — acompanhante, relação contextual, voz ambígua consentida |
+| `canUseSegmentForFinalDocumentDraft` | [:773](../../backend/src/services/dynamic-clinical-ai.service.ts#L773) | Entrar na **evolução** (como material atribuído de revisão) |
 
 > Consentir em **processar** uma voz não muda seu **papel semântico**: só núcleo (profissional/paciente)
 > preenche automaticamente. Isso é a espinha dorsal da governança.
@@ -97,18 +111,18 @@ Três "portões" definem o que cada segmento pode alimentar (todos em `dynamic-c
 
 Antes que uma fala de acompanhante/voz não identificada possa gerar sugestão, alerta ou entrar
 no rascunho, ela é classificada em `reviewOnlyAssessments`
-(`validateDynamicReviewOnlyAssessments` [:838](../../backend/src/services/dynamic-clinical-ai.service.ts#L838)):
+(`validateDynamicReviewOnlyAssessments` [:948](../../backend/src/services/dynamic-clinical-ai.service.ts#L948)):
 `clinicalRelevance` (`sobre_paciente` / `fala_propria_ou_sobre_terceiro` / `conversa_alheia` / `indeterminado`)
 e `riskRelevance`. Só `sobre_paciente` habilita uma sugestão; o resto fica no histórico e não alimenta nada.
 
 ## Risco
 
 Alertas de risco (`suicidio`, `autolesao`, `violencia`, `vulnerabilidade`, `outro`) são validados em
-`validateDynamicRiskAlertCandidate` ([:943](../../backend/src/services/dynamic-clinical-ai.service.ts#L943)) e
+`validateDynamicRiskAlertCandidate` ([:1053](../../backend/src/services/dynamic-clinical-ai.service.ts#L1053)) e
 **sempre** viram item de quarentena `alerta_risco` para avaliação humana — nunca conduta automática,
 nunca risco de terceiro atribuído ao paciente. Um `alerta_risco` pendente **bloqueia** a confirmação da evolução.
 
-## Persistência — `applyAiOutput` ([controller:1613](../../backend/src/controllers/dynamic-consultations.controller.ts#L1613))
+## Persistência — `applyAiOutput` ([controller:1614](../../backend/src/controllers/dynamic-consultations.controller.ts#L1614))
 
 Para cada `update`:
 - modo `sugerir_revisao` **ou** `reviewStatus: revisao_obrigatoria` → vira quarentena `sugestao_ia` (não grava no campo);
@@ -118,15 +132,20 @@ Para cada `update`:
 Na revisão final (`fullReconciliation`), valores de IA que perderam suporte são removidos via
 `staleAiValuesAfterFullReconciliation` ([dynamic-ai-reconciliation.service.ts:19](../../backend/src/services/dynamic-ai-reconciliation.service.ts#L19)).
 
-## Geração da evolução — `generateDynamicClinicalDocument` ([service:1417](../../backend/src/services/dynamic-clinical-ai.service.ts#L1417))
+## Geração da evolução — `generateDynamicClinicalDocument` ([service:1877](../../backend/src/services/dynamic-clinical-ai.service.ts#L1877))
 
-- Formatos e seções em `FORMAT_SECTIONS` ([:1370](../../backend/src/services/dynamic-clinical-ai.service.ts#L1370)) (SOAP/DAP/BIRP).
-- Cada seção precisa de **≥ 1 citação literal válida**; caso contrário a geração falha.
+- Formatos e seções em `FORMAT_SECTIONS` ([:1756](../../backend/src/services/dynamic-clinical-ai.service.ts#L1756)) (SOAP/DAP/BIRP).
+- **Citação por frase**: o modelo devolve cada seção como lista de frases, cada uma com a própria
+  citação (`sections[].sentences[]`). `validateGeneratedSentences` confere frase a frase: frase de
+  fato sem citação válida, que afirma o que a fala nega ou que não atribui fala de acompanhante/voz
+  não identificada é **retirada** e vira aviso. Frases que só declaram falta de dados
+  (`kind: insuficiencia`) dispensam citação. `content` é a junção das frases mantidas.
+- Cada seção ainda precisa de **≥ 1 frase citada válida**; caso contrário a geração falha.
 - Só usa segmentos de `canUseSegmentForFinalDocumentDraft`; falas não nucleares entram **atribuídas** e geram `warnings`.
-- Separa valores por documento com `selectValuesForDocument` ([:1357](../../backend/src/services/dynamic-clinical-ai.service.ts#L1357)) —
+- Separa valores por documento com `selectValuesForDocument` ([:1743](../../backend/src/services/dynamic-clinical-ai.service.ts#L1743)) —
   a evolução `compartilhavel` nunca vê campos do `restrito`.
 
-## Tópicos da conversa — `suggestDynamicConversationTopics` ([service:1235](../../backend/src/services/dynamic-clinical-ai.service.ts#L1235))
+## Tópicos da conversa — `suggestDynamicConversationTopics` ([service:1603](../../backend/src/services/dynamic-clinical-ai.service.ts#L1603))
 
 Organiza assuntos clínicos com evidência literal; apoia a tela, não substitui os campos.
 
@@ -139,6 +158,21 @@ Organiza assuntos clínicos com evidência literal; apoia a tela, não substitui
 | `OPENAI_DYNAMIC_FINAL_MODEL` | Revisão final / evolução | `gpt-5.6-sol` |
 | `OPENAI_DYNAMIC_INCREMENTAL_REASONING` | Esforço incremental | `low` |
 | `OPENAI_DYNAMIC_FINAL_REASONING` | Esforço final | `medium` |
+| `AI_SEMANTIC_VERIFIER` | Quando roda o verificador semântico | `revisao_final` |
+| `OPENAI_SEMANTIC_VERIFIER_MODEL` | Modelo do verificador | `OPENAI_DYNAMIC_INCREMENTAL_MODEL` |
+| `OPENAI_TRANSCRIPTION_MODEL` | Transcrição por arquivo (fallback do Realtime) | `gpt-4o-transcribe` |
+| `AI_TRANSCRIPTION_VOCABULARY` | Termos extras no vocabulário da transcrição | — |
+
+## Transcrição
+
+- Por arquivo ([speech.service.ts](../../backend/src/services/speech.service.ts)): o prompt leva um
+  vocabulário clínico (medicamentos e termos comuns em pt-BR, mais `AI_TRANSCRIPTION_VOCABULARY`),
+  em [`ai/transcription-vocabulary.ts`](../../backend/src/services/ai/transcription-vocabulary.ts).
+  Com `gpt-4o-transcribe` o filtro de alucinação usa a média dos logprobs; laços de repetição
+  ("obrigado obrigado obrigado…") são removidos.
+- Ao vivo (Realtime): o mesmo vocabulário vai no `prompt` da sessão
+  ([realtime.service.ts](../../backend/src/services/realtime.service.ts)).
+- WER medido com `npm run eval:transcricao` (ver [`evals/README.md`](../../evals/README.md)).
 
 ## Ao mexer no pipeline
 
@@ -146,7 +180,10 @@ Organiza assuntos clínicos com evidência literal; apoia a tela, não substitui
 - Não afrouxe as funções de elegibilidade de voz sem entender a governança de consentimento
   ([09 — Segurança](09-seguranca-consentimento-retencao.md)).
 - Rode as evals: `npm run eval -- --execute` (ver [`evals/README.md`](../../evals/README.md))
-  e os testes `dynamic-clinical-ai.service.test.ts` / `dynamic-ai-reconciliation.service.test.ts`.
+  e os testes `dynamic-clinical-ai.service.test.ts`, `dynamic-clinical-ai.precision.test.ts`,
+  `ai/precision.test.ts` e `dynamic-ai-reconciliation.service.test.ts`.
+- Mudou prompt, schema ou validação? Suba a versão (`DYNAMIC_EXTRACTION_PROMPT_VERSION`, hoje
+  `extracao-dinamica-v3`; evolução `evolucao-clinica-v2`; verificador `verificador-semantico-v1`).
 
 ## Próximo
 

@@ -7,3 +7,4 @@ antiga; marca-a como substituída.
 | # | Decisão | Status | Data |
 |---|---|---|---|
 | [0001](0001-evoluir-por-fases.md) | Evoluir o repositório atual por fases até a arquitetura do núcleo novo | Aceita | 29/11/2026 |
+| [0002](0002-precisao-da-ia.md) | Precisão da IA: citação tolerante, asserção, verificador semântico, contexto enxuto, evolução por frase, transcrição com vocabulário | Aceita | 30/11/2026 |

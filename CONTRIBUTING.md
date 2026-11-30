@@ -85,7 +85,7 @@ Mapa completo "onde está a função que…": [`docs/wiki/10-mapa-de-funcoes.md`
 
 1. O navegador grava e transcreve via OpenAI Realtime (`gpt-realtime-whisper`); cada fala
    concluída vira um `ConsultationTranscriptSegment`. Se o Realtime falhar, o áudio completo é
-   enviado ao fim para `/transcribe` (`whisper-1`).
+   enviado ao fim para `/transcribe` (`gpt-4o-transcribe`, com vocabulário clínico no prompt).
 2. O front chama `/dynamic-reinterpret` (fila em `realtime-interpretation-queue.ts`);
    `runDynamicInterpretation` → `extractDynamicFormDelta` (modelo `OPENAI_DYNAMIC_INCREMENTAL_MODEL`)
    → `applyAiOutput`.
@@ -140,9 +140,10 @@ Mapa completo "onde está a função que…": [`docs/wiki/10-mapa-de-funcoes.md`
 ## Armadilhas conhecidas
 
 - `npm test` do backend **não checa tipos**; rode `npm run build --workspace=backend`.
-- O filtro de alucinação por confiança em `speech.service.ts` só funciona com `whisper-1`
-  (`verbose_json`). `whisper-1` e `gpt-4o-transcribe-diarize` serão desligados pela OpenAI em
-  **26/02/2027**; a troca está planejada (ver `docs/decisions/0001-evoluir-por-fases.md`).
+- O filtro de alucinação por confiança em `speech.service.ts` usa as métricas por segmento do
+  `whisper-1` ou a média dos logprobs do `gpt-4o-transcribe` (padrão). `gpt-4o-transcribe-diarize`
+  será desligado pela OpenAI em **26/02/2027**; a nova diarização está na etapa 4
+  (ver `docs/decisions/0001-evoluir-por-fases.md`).
 - As capturas de tela do e2e (`frontend/e2e/*-snapshots`) foram geradas no Windows; em Linux
   os testes visuais divergem.
 - `schema.prisma` ainda tem colunas fixas legadas em `Consultation` (`chiefComplaint`,

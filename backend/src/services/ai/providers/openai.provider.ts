@@ -107,12 +107,30 @@ function audioExtension(mimeType: string) {
   return mimeType.includes('webm') ? 'webm' : 'mp3'
 }
 
+/**
+ * Modelo padrao de transcricao por arquivo. O whisper-1 sera desligado pela
+ * OpenAI em 26/02/2027; o padrao passa a ser gpt-4o-transcribe, que aceita
+ * vocabulario no prompt e devolve logprobs para o filtro de confianca.
+ * OPENAI_TRANSCRIPTION_MODEL=whisper-1 continua funcionando ate la.
+ */
+export const DEFAULT_TRANSCRIPTION_MODEL = 'gpt-4o-transcribe'
+
+/** Media dos logprobs dos tokens: confianca do trecho para o filtro de alucinacao. */
+export function averageLogprob(logprobs: Array<{ logprob?: number }> | undefined) {
+  const values = (logprobs || [])
+    .map((item) => item.logprob)
+    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+  if (!values.length) return undefined
+  return values.reduce((total, value) => total + value, 0) / values.length
+}
+
 export const openaiSpeechProvider: SpeechProvider = {
   name: 'openai',
   async transcribe(input) {
     requireApiKey()
-    const model = process.env.OPENAI_TRANSCRIPTION_MODEL || 'whisper-1'
-    // Somente whisper-1 devolve segmentos com metricas de confianca.
+    const model = process.env.OPENAI_TRANSCRIPTION_MODEL || DEFAULT_TRANSCRIPTION_MODEL
+    // whisper-1 devolve segmentos com metricas; os modelos gpt-4o-*-transcribe
+    // devolvem texto e, com include=logprobs, a confianca de cada token.
     const verbose = model.includes('whisper')
     const file = await toFile(input.audio, `segmento.${audioExtension(input.mimeType)}`, {
       type: input.mimeType,
@@ -124,12 +142,28 @@ export const openaiSpeechProvider: SpeechProvider = {
       language: input.language,
       ...(input.prompt ? { prompt: input.prompt } : {}),
       temperature: 0,
-      response_format: verbose ? 'verbose_json' : 'text',
-    })
+      response_format: verbose ? 'verbose_json' : 'json',
+      ...(verbose ? {} : { include: ['logprobs'] }),
+    } as never) as unknown
 
     if (typeof transcription === 'string') return { model, text: transcription }
-    const rawSegments = (transcription as unknown as { segments?: WhisperVerboseSegment[] }).segments
-    const segments: SpeechSegment[] | undefined = rawSegments?.map((segment) => ({
+    const payload = transcription as {
+      text?: string
+      segments?: WhisperVerboseSegment[]
+      logprobs?: Array<{ logprob?: number }>
+    }
+    if (!verbose) {
+      const text = payload.text || ''
+      const avgLogprob = averageLogprob(payload.logprobs)
+      return {
+        model,
+        text,
+        ...(text && avgLogprob !== undefined
+          ? { segments: [{ text, metrics: { avgLogprob } }] }
+          : {}),
+      }
+    }
+    const segments: SpeechSegment[] | undefined = payload.segments?.map((segment) => ({
       text: segment.text,
       startMs: typeof segment.start === 'number' ? Math.round(segment.start * 1000) : undefined,
       endMs: typeof segment.end === 'number' ? Math.round(segment.end * 1000) : undefined,
@@ -139,7 +173,7 @@ export const openaiSpeechProvider: SpeechProvider = {
         compressionRatio: segment.compression_ratio,
       },
     }))
-    return { model, text: (transcription as { text?: string }).text || '', segments }
+    return { model, text: payload.text || '', segments }
   },
 }
 

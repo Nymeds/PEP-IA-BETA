@@ -1669,9 +1669,10 @@ async function applyAiOutput(
           data: {
             consultationId: consultation.id,
             kind: 'sugestao_ia',
-            reason: update.aiMode === 'sugerir_revisao'
-              ? 'Campo configurado para revisao profissional antes do preenchimento.'
-              : 'Sugestao baseada em fonte contextual ou ambigua; nao foi aplicada ao formulario e exige decisao profissional.',
+            reason: update.reviewReason ||
+              (update.aiMode === 'sugerir_revisao'
+                ? 'Campo configurado para revisao profissional antes do preenchimento.'
+                : 'Sugestao baseada em fonte contextual ou ambigua; nao foi aplicada ao formulario e exige decisao profissional.'),
             sourceText: update.documentKind === 'restrito'
               ? protectSensitiveText(update.evidence.map((item) => item.quote).join(' | '))
               : update.evidence.map((item) => item.quote).join(' | '),
@@ -1733,6 +1734,8 @@ async function applyAiOutput(
             reviewStatus: update.reviewStatus,
             confidence: update.confidence,
             uncertainty: update.uncertainty,
+            assertion: update.assertion,
+            verification: update.verification,
             evidence: update.evidence,
           }, update.documentKind),
         },

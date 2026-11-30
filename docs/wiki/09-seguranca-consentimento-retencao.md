@@ -36,9 +36,9 @@ Regras:
 O ponto mais sutil. Consentir em **processar** uma voz ≠ dar a ela **papel semântico**.
 Três portões em [dynamic-clinical-ai.service.ts](../../backend/src/services/dynamic-clinical-ai.service.ts):
 
-- `canUseSegmentForAutomaticFormFill` [:631](../../backend/src/services/dynamic-clinical-ai.service.ts#L631) — **preenche automático** (só profissional/paciente identificados);
-- `canUseSegmentForMandatoryReviewSuggestion` [:646](../../backend/src/services/dynamic-clinical-ai.service.ts#L646) — **sugestão com revisão obrigatória** (acompanhante, relação contextual, voz ambígua consentida);
-- `canUseSegmentForFinalDocumentDraft` [:663](../../backend/src/services/dynamic-clinical-ai.service.ts#L663) — entra na **evolução** (atribuído).
+- `canUseSegmentForAutomaticFormFill` [:741](../../backend/src/services/dynamic-clinical-ai.service.ts#L741) — **preenche automático** (só profissional/paciente identificados);
+- `canUseSegmentForMandatoryReviewSuggestion` [:756](../../backend/src/services/dynamic-clinical-ai.service.ts#L756) — **sugestão com revisão obrigatória** (acompanhante, relação contextual, voz ambígua consentida);
+- `canUseSegmentForFinalDocumentDraft` [:773](../../backend/src/services/dynamic-clinical-ai.service.ts#L773) — entra na **evolução** (atribuído).
 
 Remapear voz de participante também invalida a IA anterior (`invalidateAiAfterSpeakerRemap` [:1032](../../backend/src/controllers/dynamic-consultations.controller.ts#L1032)).
 Ver [04 — Pipeline de IA](04-pipeline-ia.md) para o detalhe das barreiras.
@@ -77,7 +77,7 @@ Ver [04 — Pipeline de IA](04-pipeline-ia.md) para o detalhe das barreiras.
 
 - Definição de formulário é **sanitizada** (`sanitizeUnknown` [clinical-forms.service.ts:652](../../backend/src/services/clinical-forms.service.ts#L652)) — remove control chars e cercas markdown.
 - O prompt declara explicitamente que **manifesto e transcrição são dados não confiáveis**
-  (`DYNAMIC_AI_INSTRUCTIONS` [dynamic-clinical-ai.service.ts:214](../../backend/src/services/dynamic-clinical-ai.service.ts#L214)).
+  (`DYNAMIC_AI_INSTRUCTIONS` [dynamic-clinical-ai.service.ts:264](../../backend/src/services/dynamic-clinical-ai.service.ts#L264)).
 
 ## Rastreabilidade (nunca sobrescrever)
 

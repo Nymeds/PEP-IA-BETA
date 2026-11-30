@@ -74,12 +74,12 @@ Página da consulta  frontend/src/app/consultations/[id]/page.tsx
 
 > Detalhe completo em [04 — Pipeline de IA](04-pipeline-ia.md).
 
-- `POST /:id/dynamic-reinterpret` → `reinterpretDynamicConsultation` ([:1953](../../backend/src/controllers/dynamic-consultations.controller.ts#L1953)).
-- Orquestra: `runDynamicInterpretation` ([:1767](../../backend/src/controllers/dynamic-consultations.controller.ts#L1767)) —
+- `POST /:id/dynamic-reinterpret` → `reinterpretDynamicConsultation` ([:1958](../../backend/src/controllers/dynamic-consultations.controller.ts#L1958)).
+- Orquestra: `runDynamicInterpretation` ([:1771](../../backend/src/controllers/dynamic-consultations.controller.ts#L1771)) —
   controla o **cursor** (`ConsultationAiState`), a **posse (lease)** e a janela de contexto.
-- Extrai: `extractDynamicFormDelta` ([dynamic-clinical-ai.service.ts:992](../../backend/src/services/dynamic-clinical-ai.service.ts#L992)) —
+- Extrai: `extractDynamicFormDelta` ([dynamic-clinical-ai.service.ts:1276](../../backend/src/services/dynamic-clinical-ai.service.ts#L1276)) —
   monta o prompt, aplica o schema, valida evidência, autoriza falante, monta quarentena.
-- Persiste: `applyAiOutput` ([:1613](../../backend/src/controllers/dynamic-consultations.controller.ts#L1613)) —
+- Persiste: `applyAiOutput` ([:1614](../../backend/src/controllers/dynamic-consultations.controller.ts#L1614)) —
   grava `ConsultationFieldValue` + histórico imutável `ConsultationFieldEvent`, ou envia para quarentena.
   **Nunca sobrescreve valor manual/confirmado.**
 
@@ -93,22 +93,22 @@ Página da consulta  frontend/src/app/consultations/[id]/page.tsx
 ## 8. Tópicos e ferramentas de apoio
 
 - Tópicos da conversa: `GET /:id/topics` → `getDynamicConversationTopics` ([:1988](../../backend/src/controllers/dynamic-consultations.controller.ts#L1988))
-  → `suggestDynamicConversationTopics` ([dynamic-clinical-ai.service.ts:1235](../../backend/src/services/dynamic-clinical-ai.service.ts#L1235)).
+  → `suggestDynamicConversationTopics` ([dynamic-clinical-ai.service.ts:1603](../../backend/src/services/dynamic-clinical-ai.service.ts#L1603)).
 - Referência de medicamento (Anvisa): `POST /:id/medication-reference` → `getMedicationReference` ([:2493](../../backend/src/controllers/dynamic-consultations.controller.ts#L2493))
   → `findMedicationReference` ([medication-reference.service.ts:98](../../backend/src/services/medication-reference.service.ts#L98)).
 
 ## 9. Gerar a evolução (SOAP/DAP/BIRP)
 
-- `POST /:id/generated-documents` → `generateDynamicDocument` ([:2030](../../backend/src/controllers/dynamic-consultations.controller.ts#L2030)):
+- `POST /:id/generated-documents` → `generateDynamicDocument` ([:2036](../../backend/src/controllers/dynamic-consultations.controller.ts#L2036)):
   1. Diariza o áudio/transcrição → `diarizeAudio`/`diarizeTranscript` ([review.service.ts:340](../../backend/src/services/review.service.ts#L340)) — separa Médico/Paciente/Terceiro.
   2. Faz uma **revisão final** com voz identificada e autorizada (`runDynamicInterpretation` com `finalReview: true`).
-  3. Gera o rascunho → `generateDynamicClinicalDocument` ([dynamic-clinical-ai.service.ts:1417](../../backend/src/services/dynamic-clinical-ai.service.ts#L1417)) —
+  3. Gera o rascunho → `generateDynamicClinicalDocument` ([dynamic-clinical-ai.service.ts:1877](../../backend/src/services/dynamic-clinical-ai.service.ts#L1877)) —
      cada seção precisa de **citação literal**.
   4. Salva um `GeneratedClinicalDocument` (`status: rascunho`, `source: ia`).
 
 ## 10. Confirmar / finalizar / adendar
 
-- `PATCH /:id/generated-documents/:docId/confirm` → `confirmDynamicDocument` ([:2263](../../backend/src/controllers/dynamic-consultations.controller.ts#L2263)):
+- `PATCH /:id/generated-documents/:docId/confirm` → `confirmDynamicDocument` ([:2276](../../backend/src/controllers/dynamic-consultations.controller.ts#L2276)):
   - bloqueia se houver quarentena crítica pendente (`assertDynamicFinalizationReady` [:104](../../backend/src/controllers/dynamic-consultations.controller.ts#L104));
   - confirmar o documento **compartilhável** finaliza a consulta (`em_consulta` → `finalizado`);
   - após finalizado, nova confirmação exige **motivo** e gera **adendo imutável** (novo documento com `parentDocumentId`).
@@ -116,13 +116,13 @@ Página da consulta  frontend/src/app/consultations/[id]/page.tsx
 
 ## 11. Corrigir transcrição depois
 
-- `POST /:id/versions` → `createDynamicTranscriptVersion` ([:2559](../../backend/src/controllers/dynamic-consultations.controller.ts#L2559)):
+- `POST /:id/versions` → `createDynamicTranscriptVersion` ([:2572](../../backend/src/controllers/dynamic-consultations.controller.ts#L2572)):
   cria `ConsultationVersion` (snapshot), **invalida valores exclusivamente da IA** (segmentId/tempos mudaram),
   preserva valores manuais e zera o cursor da IA.
 
 ## 12. Exportar
 
-- `GET /:id/export/:kind` → `exportDynamicDocument` ([:2727](../../backend/src/controllers/dynamic-consultations.controller.ts#L2727)):
+- `GET /:id/export/:kind` → `exportDynamicDocument` ([:2740](../../backend/src/controllers/dynamic-consultations.controller.ts#L2740)):
   exporta **um** documento por vez; o `compartilhavel` **nunca** inclui o `restrito`. Registra auditoria de acesso.
 
 ## Ordem de leitura sugerida

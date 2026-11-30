@@ -59,16 +59,16 @@ de gravação/áudio) e o atual `dynamic-consultations.controller.ts` (formulár
 | POST | `/:id/form-version` | `changeDynamicFormVersion` ([:840](../../backend/src/controllers/dynamic-consultations.controller.ts#L840)) | Troca/preview de versão antes de iniciar |
 | POST/PATCH | `/:id/participants[/:participantId]` | `upsertDynamicParticipant` ([:1120](../../backend/src/controllers/dynamic-consultations.controller.ts#L1120)) | Cadastra/edita participante e voz |
 | POST | `/:id/consents` | `recordDynamicConsent` ([:1259](../../backend/src/controllers/dynamic-consultations.controller.ts#L1259)) | Registra consentimento (imutável) |
-| POST | `/:id/dynamic-reinterpret` | `reinterpretDynamicConsultation` ([:1953](../../backend/src/controllers/dynamic-consultations.controller.ts#L1953)) | **IA preenche o formulário** |
+| POST | `/:id/dynamic-reinterpret` | `reinterpretDynamicConsultation` ([:1958](../../backend/src/controllers/dynamic-consultations.controller.ts#L1958)) | **IA preenche o formulário** |
 | GET | `/:id/topics` | `getDynamicConversationTopics` ([:1988](../../backend/src/controllers/dynamic-consultations.controller.ts#L1988)) | Tópicos com evidência |
-| POST | `/:id/generated-documents` | `generateDynamicDocument` ([:2030](../../backend/src/controllers/dynamic-consultations.controller.ts#L2030)) | Gera rascunho SOAP/DAP/BIRP |
-| PATCH | `/:id/generated-documents/:docId/confirm` | `confirmDynamicDocument` ([:2263](../../backend/src/controllers/dynamic-consultations.controller.ts#L2263)) | Confirma/finaliza/adenda |
-| PATCH | `/:id/quarantine/:itemId` | `resolveDynamicQuarantine` ([:2443](../../backend/src/controllers/dynamic-consultations.controller.ts#L2443)) | Descarta ou restaura item |
-| POST | `/:id/versions` | `createDynamicTranscriptVersion` ([:2559](../../backend/src/controllers/dynamic-consultations.controller.ts#L2559)) | Corrige transcrição (nova versão) |
+| POST | `/:id/generated-documents` | `generateDynamicDocument` ([:2036](../../backend/src/controllers/dynamic-consultations.controller.ts#L2036)) | Gera rascunho SOAP/DAP/BIRP |
+| PATCH | `/:id/generated-documents/:docId/confirm` | `confirmDynamicDocument` ([:2276](../../backend/src/controllers/dynamic-consultations.controller.ts#L2276)) | Confirma/finaliza/adenda |
+| PATCH | `/:id/quarantine/:itemId` | `resolveDynamicQuarantine` ([:2456](../../backend/src/controllers/dynamic-consultations.controller.ts#L2456)) | Descarta ou restaura item |
+| POST | `/:id/versions` | `createDynamicTranscriptVersion` ([:2572](../../backend/src/controllers/dynamic-consultations.controller.ts#L2572)) | Corrige transcrição (nova versão) |
 | GET | `/:id/versions` | `listDynamicTranscriptVersions` ([:2704](../../backend/src/controllers/dynamic-consultations.controller.ts#L2704)) | Histórico de versões |
 | POST | `/:id/medication-reference` | `getMedicationReference` ([:2493](../../backend/src/controllers/dynamic-consultations.controller.ts#L2493)) | Consulta bula/Anvisa |
 | PATCH | `/:id/medication-reference/:refId` | `reviewMedicationReference` ([:2527](../../backend/src/controllers/dynamic-consultations.controller.ts#L2527)) | Aceita/descarta referência |
-| GET | `/:id/export/:kind` | `exportDynamicDocument` ([:2727](../../backend/src/controllers/dynamic-consultations.controller.ts#L2727)) | Exporta 1 documento |
+| GET | `/:id/export/:kind` | `exportDynamicDocument` ([:2740](../../backend/src/controllers/dynamic-consultations.controller.ts#L2740)) | Exporta 1 documento |
 
 **Funções internas-chave** deste controller (não são rotas, mas fazem o trabalho pesado):
 
@@ -76,8 +76,8 @@ de gravação/áudio) e o atual `dynamic-consultations.controller.ts` (formulár
 |--------|-------|-------|
 | `findOwnedConsultation` | [:275](../../backend/src/controllers/dynamic-consultations.controller.ts#L275) | Carrega a consulta do dono com todos os `include` |
 | `runtimePayload` | [:499](../../backend/src/controllers/dynamic-consultations.controller.ts#L499) | Serializa o estado (descriptografa restrito, monta histórico de campo) |
-| `runDynamicInterpretation` | [:1767](../../backend/src/controllers/dynamic-consultations.controller.ts#L1767) | Orquestra a IA: cursor, lease, contexto, persistência |
-| `applyAiOutput` | [:1613](../../backend/src/controllers/dynamic-consultations.controller.ts#L1613) | Grava updates da IA ou manda para quarentena |
+| `runDynamicInterpretation` | [:1771](../../backend/src/controllers/dynamic-consultations.controller.ts#L1771) | Orquestra a IA: cursor, lease, contexto, persistência |
+| `applyAiOutput` | [:1614](../../backend/src/controllers/dynamic-consultations.controller.ts#L1614) | Grava updates da IA ou manda para quarentena |
 | `applyManualChanges` | [:676](../../backend/src/controllers/dynamic-consultations.controller.ts#L676) | Grava edição manual + evento imutável |
 | `invalidateAiDerivedContent` | [:1048](../../backend/src/controllers/dynamic-consultations.controller.ts#L1048) | Invalida IA após revogar consentimento / remapear voz |
 | `transcriptSegmentsFromStored` | [:1399](../../backend/src/controllers/dynamic-consultations.controller.ts#L1399) | Segmentos ao vivo (antes da diarização) |

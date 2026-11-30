@@ -3,6 +3,11 @@ import { writeFile, mkdir, readFile, unlink } from 'fs/promises'
 import path from 'path'
 import { protectAudioBuffer, revealAudioBuffer } from './sensitive-data.service'
 import { aiProviders, SpeechSegment } from './ai/providers'
+import {
+  buildTranscriptionPrompt,
+  collapseTranscriptRepetitions,
+  transcriptionVocabulary,
+} from './ai/transcription-vocabulary'
 
 const UPLOADS_DIR = path.resolve(__dirname, '../../uploads/audio')
 
@@ -56,7 +61,8 @@ export function isHallucination(text: string, segment?: SpeechSegment): boolean 
   // Filtro 1: frases conhecidas de legenda/propaganda de vídeo
   if (HALLUCINATION_BLOCKLIST.some((p) => lower.includes(p))) return true
 
-  // Filtro 2: métricas de confiança (hoje só o whisper-1 as fornece)
+  // Filtro 2: métricas de confiança (whisper-1 por segmento; gpt-4o-transcribe pela
+  // média dos logprobs dos tokens)
   const metrics = segment?.metrics
   if (metrics) {
     const avgLogprob = metrics.avgLogprob ?? 0
@@ -71,20 +77,19 @@ export function isHallucination(text: string, segment?: SpeechSegment): boolean 
   return false
 }
 
-const WHISPER_CONTEXT_PROMPT =
-  'Transcrição de uma consulta clínica ou psicológica em português do Brasil. ' +
-  'Preserve literalmente a conversa entre profissional, paciente e eventuais participantes.'
-
 export async function transcribeAudioBuffer(
   audioBuffer: Buffer,
-  mimeType: string = 'audio/webm'
+  mimeType: string = 'audio/webm',
+  options: { keywords?: string[] } = {}
 ): Promise<string> {
   try {
+    // Vocabulario clinico no prompt: melhora nomes de medicamentos e termos.
     const transcription = await aiProviders.speech().transcribe({
       audio: audioBuffer,
       mimeType,
       language: 'pt',
-      prompt: WHISPER_CONTEXT_PROMPT,
+      prompt: buildTranscriptionPrompt(options.keywords),
+      keywords: transcriptionVocabulary(options.keywords),
     })
 
     let clean = ''
@@ -98,10 +103,10 @@ export async function transcribeAudioBuffer(
         }
         kept.push(segment.text.trim())
       }
-      clean = kept.join(' ').trim()
+      clean = collapseTranscriptRepetitions(kept.join(' '))
     } else {
       // Só texto: dá para filtrar apenas pela blocklist
-      clean = isHallucination(transcription.text) ? '' : transcription.text.trim()
+      clean = isHallucination(transcription.text) ? '' : collapseTranscriptRepetitions(transcription.text)
     }
 
     if (clean) console.info('[speech] Transcricao concluida', { characterCount: clean.length })

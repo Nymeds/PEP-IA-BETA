@@ -17,6 +17,7 @@ import {
   extractDynamicFormDelta,
   generateDynamicClinicalDocument,
 } from '../services/dynamic-clinical-ai.service'
+import { SEMANTIC_VERIFIER_PROMPT_VERSION, semanticVerifierMode } from '../services/ai/semantic-verifier'
 
 /**
  * Executa o conjunto de avaliacao (`evals/casos`).
@@ -76,6 +77,9 @@ function markdownReport(report: {
     `| Alertas de risco indevidos | ${s.riskFalseAlarms} |`,
     `| Secoes da evolucao com citacao | ${pct(s.documentSupportedSections)} |`,
     `| Fatos esperados na evolucao | ${pct(s.documentFactRecall)} |`,
+    `| Frases da evolucao com citacao propria | ${pct(s.documentCitedSentences)} |`,
+    `| Assercao correta (afirmado/negado/hipotetico) | ${pct(s.assertionAccuracy)} |`,
+    `| Citacoes recuperadas por casamento aproximado | ${s.approximateQuotes} |`,
     '',
     '## Casos que falharam',
     '',
@@ -137,8 +141,8 @@ async function main() {
           segments,
           finalReview: testCase.revisaoFinal !== false,
         })
-        usage.inputTokens += extraction.usage?.inputTokens || 0
-        usage.outputTokens += extraction.usage?.outputTokens || 0
+        usage.inputTokens += (extraction.usage?.inputTokens || 0) + (extraction.verifierUsage?.inputTokens || 0)
+        usage.outputTokens += (extraction.usage?.outputTokens || 0) + (extraction.verifierUsage?.outputTokens || 0)
 
         const document = withDocument && testCase.esperado.evolucao
           ? await generateDynamicClinicalDocument({
@@ -163,8 +167,9 @@ async function main() {
           suite: suite.name,
           passed: false,
           failures: [`erro na execucao: ${error instanceof Error ? error.message : String(error)}`],
-          fields: { expected: testCase.esperado.campos?.length || 0, truePositives: 0, falsePositives: [], missed: [], valueChecks: 0, valueHits: 0, wrongfulQuarantine: [] },
-          hallucinations: { nonLiteralEvidence: 0, forbiddenFields: [], forbiddenFacts: [] },
+          fields: { expected: testCase.esperado.campos?.length || 0, truePositives: 0, falsePositives: [], missed: [], valueChecks: 0, valueHits: 0, wrongfulQuarantine: [], assertionChecks: testCase.esperado.campos?.filter((item) => item.assercao).length || 0, assertionHits: 0 },
+          hallucinations: { nonLiteralEvidence: 0, forbiddenFields: [], forbiddenFacts: [], forbiddenValueTerms: [] },
+          evidence: { total: 0, approximate: 0 },
           risk: { expected: testCase.esperado.alertaRisco ?? null, alerts: 0 },
           document: null,
         })
@@ -184,6 +189,7 @@ async function main() {
     promptVersions: {
       extracao: DYNAMIC_EXTRACTION_PROMPT_VERSION,
       evolucao: DYNAMIC_DOCUMENT_PROMPT_VERSION,
+      verificador: semanticVerifierMode() === 'desligado' ? 'desligado' : SEMANTIC_VERIFIER_PROMPT_VERSION,
     },
     summary,
     usage,

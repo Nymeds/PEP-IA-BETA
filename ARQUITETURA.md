@@ -30,11 +30,12 @@ Prisma → SQLite (backend/prisma/dev.db)      Áudio → backend/uploads/audio 
 4. **Interpretação incremental**: o front chama `/dynamic-reinterpret`;
    `runDynamicInterpretation` controla cursor e posse, `extractDynamicFormDelta` chama a IA com
    schema estrito e valida cada candidato (campo, tipo, falante, citação literal, suporte
-   lexical, classificação de falas não nucleares). `applyAiOutput` grava em
+   lexical, asserção negado/hipotético, classificação de falas não nucleares). `applyAiOutput` grava em
    `ConsultationFieldValue` ou envia para `ConsultationQuarantineItem`.
 5. **Revisão final**: diarização acústica, papéis de voz, nova extração só com falas
-   identificadas e reconciliação dos valores de IA que perderam suporte.
-6. **Evolução**: `generateDynamicClinicalDocument` gera SOAP, DAP ou BIRP com citação por seção;
+   identificadas, verificador semântico (mantém, repara ou barra cada valor) e reconciliação
+   dos valores de IA que perderam suporte.
+6. **Evolução**: `generateDynamicClinicalDocument` gera SOAP, DAP ou BIRP com citação por frase;
    confirmação bloqueada por alerta de risco pendente; correções só por adendo.
 7. **Retenção**: prazos por classe documental executados por `retention.service.ts`.
 

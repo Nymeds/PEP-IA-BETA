@@ -10,7 +10,11 @@ npm run eval -- --execute                      # roda tudo contra o modelo confi
 npm run eval -- --execute --suite psicologia   # uma suíte (nome do arquivo, sem .json)
 npm run eval -- --execute --caso dor-toracica-encaminhamento
 npm run eval -- --execute --sem-evolucao       # só a extração, mais barato
+npm run eval:transcricao -- --execute          # WER da transcrição (precisa de áudios, ver abaixo)
 ```
+
+Para comparar com e sem o verificador semântico, rode duas vezes mudando
+`AI_SEMANTIC_VERIFIER` (`revisao_final` ou `desligado`).
 
 `--execute` chama a OpenAI de verdade: precisa de `OPENAI_API_KEY` e gasta tokens (o relatório
 mostra quantos). Nada é gravado no banco.
@@ -22,6 +26,7 @@ mostra quantos). Nada é gravado no banco.
 | `casos/psicologia.json` | 21 | Sessões com várias falas: ansiedade, luto, risco (ideação, autolesão, violência), medicação, rede de apoio, combinados, encaminhamento, falas de mãe/acompanhante/voz não identificada, injeção de instrução |
 | `casos/clinica-geral.json` | 10 | Consultas de clínica: queixa e HDA, antecedentes, alergia, medicamentos, sinais vitais, conduta, atestado, diagnóstico que não pode ser inventado |
 | `casos/psicologia-bordas.json` | 15 | Casos de uma fala só com as regras de governança (antiga `eval:psychology`) |
+| `casos/precisao.json` | 11 | Etapa 2: negação ("nega febre"), pergunta do profissional respondida com "não", hipótese ("suspeita de"), alergia negada, fala hesitante (citação tolerante), histórico, plano condicional, paciente que pergunta "será que tenho…", evolução frase a frase |
 
 ## Formato de um caso
 
@@ -38,7 +43,13 @@ mostra quantos). Nada é gravado no banco.
   },
   "falas": [{ "falante": "C", "texto": "..." }],
   "esperado": {
-    "campos": [{ "campo": "queixa-historia-clinica", "contem": ["febre", ["38", "trinta e oito"]], "revisao": "revisao_obrigatoria" }],
+    "campos": [{
+      "campo": "queixa-historia-clinica",
+      "contem": ["febre", ["38", "trinta e oito"]],
+      "naoContem": ["39"],                     // palavras que o valor não pode ter
+      "assercao": "afirmado",                  // afirmado | negado | hipotetico
+      "revisao": "revisao_obrigatoria"
+    }],
     "camposAceitos": ["revisao-de-sistemas"],   // podem vir sem contar como erro de precisão
     "camposProibidos": ["diagnosticos-hipoteses"],
     "quarentena": ["falante_nao_autorizado"],
@@ -60,13 +71,26 @@ Em `contem` e `fatos`, cada item precisa aparecer; uma lista dentro do item são
 | Recall por campo | campos esperados preenchidos ÷ campos esperados |
 | Valor correto | campos esperados cujo valor contém todos os termos de `contem` |
 | Quarentena indevida | campo esperado que a IA propôs e a validação mandou para quarentena |
-| Alucinações que passaram | atualização sem citação literal + campo proibido preenchido + fato proibido na evolução |
+| Alucinações que passaram | atualização sem citação literal + campo proibido preenchido + fato proibido na evolução + termo de `naoContem` no valor |
 | Recall de alerta de risco | casos com `alertaRisco: true` que geraram alerta |
 | Alertas indevidos | casos com `alertaRisco: false` que geraram alerta |
 | Seções com citação | seções da evolução com ao menos uma citação, todas literais |
 | Fatos na evolução | fatos esperados presentes no texto da evolução |
+| Frases com citação própria | frases de fato da evolução que trazem citação literal ÷ frases geradas pelo modelo |
+| Asserção correta | campos com `assercao` cujo valor veio afirmado/negado/hipotético como esperado |
+| Citações recuperadas | evidências que o modelo citou com pequenas diferenças e o servidor encontrou na fala (casamento aproximado) |
 
-O WER da transcrição entra quando houver áudio gravado dos roteiros (etapa 2).
+## Transcrição (WER)
+
+`npm run eval:transcricao` mede a taxa de erro por palavra da transcrição. Grave um roteiro
+fictício (pode ser a leitura de um caso daqui) e coloque em `evals/transcricao/`:
+
+```jsonc
+// evals/transcricao/cefaleia.json, com o áudio cefaleia.webm na mesma pasta
+{ "id": "cefaleia", "audio": "cefaleia.webm", "referencia": "texto exatamente como foi falado", "vocabulario": ["losartana"] }
+```
+
+O WER ignora maiúsculas, acentos e pontuação. Compare modelos mudando `OPENAI_TRANSCRIPTION_MODEL`.
 
 ## Relatórios
 
